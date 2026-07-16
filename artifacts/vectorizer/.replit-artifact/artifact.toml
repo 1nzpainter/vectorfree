@@ -1,0 +1,27 @@
+kind = "web"
+previewPath = "/"
+title = "Image Vectorizer"
+version = "1.0.0"
+id = "artifacts/vectorizer"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 18239
+
+[services.development]
+run = "pnpm --filter @workspace/vectorizer run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/vectorizer", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/vectorizer/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "18239"
+BASE_PATH = "/"

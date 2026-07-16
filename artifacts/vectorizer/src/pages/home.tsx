@@ -1,0 +1,393 @@
+import React, { useState, useRef, useCallback, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { 
+  Upload, 
+  Settings2, 
+  Image as ImageIcon,
+  Wand2,
+  Download,
+  RotateCcw,
+  Plus,
+  AlertCircle
+} from 'lucide-react';
+import { 
+  useVectorizer, 
+  VectorizerOptions, 
+  ColorPalette, 
+  DetailLevel 
+} from '@/hooks/use-vectorizer';
+
+import { Button } from '@/components/ui/button';
+import { Slider } from '@/components/ui/slider';
+import { Switch } from '@/components/ui/switch';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { Progress } from '@/components/ui/progress';
+import { Label } from '@/components/ui/label';
+
+// States: 'upload' | 'settings' | 'processing' | 'result'
+type AppState = 'upload' | 'settings' | 'processing' | 'result';
+
+export function Home() {
+  const { 
+    isProcessing, 
+    progress, 
+    result, 
+    error, 
+    vectorize, 
+    downloadSvg, 
+    reset 
+  } = useVectorizer();
+
+  const [appState, setAppState] = useState<AppState>('upload');
+  const [file, setFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Settings State
+  const [options, setOptions] = useState<VectorizerOptions>({
+    palette: 'color',
+    detail: 'high',
+    colorCount: 16,
+    smoothing: true,
+  });
+
+  const handleFileSelect = useCallback((selectedFile: File) => {
+    if (!selectedFile.type.startsWith('image/')) return;
+    setFile(selectedFile);
+    const url = URL.createObjectURL(selectedFile);
+    setPreviewUrl(url);
+    setAppState('settings');
+  }, []);
+
+  const onDragOver = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+  }, []);
+
+  const onDrop = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      handleFileSelect(e.dataTransfer.files[0]);
+    }
+  }, [handleFileSelect]);
+
+  const handleVectorize = async () => {
+    if (!file) return;
+    setAppState('processing');
+    await vectorize(file, options);
+  };
+
+  // Sync state transitions with hook results
+  useEffect(() => {
+    if (result && !isProcessing) {
+      setAppState('result');
+    } else if (error && !isProcessing) {
+      setAppState('settings'); // Fallback to settings on error
+    }
+  }, [result, error, isProcessing]);
+
+  const handleReset = () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setFile(null);
+    setPreviewUrl(null);
+    reset();
+    setAppState('upload');
+  };
+
+  const handleTryAgain = () => {
+    setAppState('settings');
+  };
+
+  return (
+    <div className="min-h-[100dvh] flex flex-col items-center justify-center p-4 md:p-8">
+      <div className="w-full max-w-5xl mx-auto flex flex-col items-center">
+        
+        {/* Header - shown only when not in result state, or maybe always but smaller */}
+        <motion.div 
+          layout
+          className="mb-8 text-center"
+        >
+          <h1 className="text-3xl font-bold tracking-tight text-foreground flex items-center justify-center gap-3">
+            <Wand2 className="w-8 h-8 text-primary" />
+            Image Vectorizer
+          </h1>
+          <p className="mt-2 text-muted-foreground">
+            Convert raster images to clean SVG vectors
+          </p>
+        </motion.div>
+
+        <main className="w-full relative">
+          <AnimatePresence mode="wait">
+            
+            {/* UPLOAD STATE */}
+            {appState === 'upload' && (
+              <motion.div
+                key="upload"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                transition={{ duration: 0.3 }}
+                className="w-full max-w-2xl mx-auto"
+              >
+                <div 
+                  className="border-2 border-dashed border-muted-foreground/30 rounded-xl p-12 flex flex-col items-center justify-center bg-card hover:bg-accent/50 hover:border-primary/50 transition-colors cursor-pointer group"
+                  onDragOver={onDragOver}
+                  onDrop={onDrop}
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <input 
+                    type="file" 
+                    ref={fileInputRef} 
+                    className="hidden" 
+                    accept="image/png, image/jpeg, image/gif, image/webp"
+                    onChange={(e) => {
+                      if (e.target.files?.[0]) handleFileSelect(e.target.files[0]);
+                    }}
+                  />
+                  <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
+                    <Upload className="w-8 h-8 text-primary" />
+                  </div>
+                  <h3 className="text-xl font-semibold mb-2">Drag & drop your image here</h3>
+                  <p className="text-muted-foreground mb-6">or click to browse from your computer</p>
+                  <div className="flex gap-2 text-xs text-muted-foreground font-mono">
+                    <span className="px-2 py-1 bg-background rounded-md">PNG</span>
+                    <span className="px-2 py-1 bg-background rounded-md">JPG</span>
+                    <span className="px-2 py-1 bg-background rounded-md">GIF</span>
+                    <span className="px-2 py-1 bg-background rounded-md">WEBP</span>
+                  </div>
+                </div>
+                <div className="mt-6 text-center text-sm text-muted-foreground/60 flex items-center justify-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-green-500/80"></span>
+                  No server upload — everything runs locally in your browser
+                </div>
+              </motion.div>
+            )}
+
+            {/* SETTINGS / PROCESSING STATE */}
+            {(appState === 'settings' || appState === 'processing') && (
+              <motion.div
+                key="settings"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -20 }}
+                transition={{ duration: 0.3 }}
+                className="w-full max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8"
+              >
+                {/* Image Preview */}
+                <div className="bg-card border border-border rounded-xl p-4 flex flex-col">
+                  <div className="flex items-center gap-2 mb-4 text-sm font-medium text-muted-foreground">
+                    <ImageIcon className="w-4 h-4" />
+                    Original Image
+                  </div>
+                  <div className="flex-1 bg-black/40 rounded-lg overflow-hidden flex items-center justify-center checkerboard relative min-h-[300px]">
+                    {previewUrl && (
+                      <img 
+                        src={previewUrl} 
+                        alt="Preview" 
+                        className="max-w-full max-h-full object-contain"
+                      />
+                    )}
+                    {appState === 'processing' && (
+                      <div className="absolute inset-0 bg-background/80 backdrop-blur-sm flex flex-col items-center justify-center p-8">
+                        <div className="w-full max-w-xs space-y-4">
+                          <div className="flex justify-between text-sm font-medium">
+                            <span>Processing...</span>
+                            <span>{Math.round(progress)}%</span>
+                          </div>
+                          <Progress value={progress} className="h-2" />
+                          <p className="text-xs text-center text-muted-foreground mt-4">
+                            Analyzing contours and generating paths
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Settings Panel */}
+                <div className="bg-card border border-border rounded-xl p-6 flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center gap-2 mb-6">
+                      <Settings2 className="w-5 h-5 text-primary" />
+                      <h2 className="text-xl font-semibold">Vectorization Settings</h2>
+                    </div>
+
+                    {error && (
+                      <div className="mb-6 p-4 bg-destructive/10 border border-destructive/20 rounded-lg flex items-start gap-3 text-destructive">
+                        <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+                        <div className="text-sm">
+                          <p className="font-semibold">Error processing image</p>
+                          <p className="opacity-90">{error}</p>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="space-y-8">
+                      {/* Palette */}
+                      <div className="space-y-3">
+                        <Label>Color Palette</Label>
+                        <ToggleGroup 
+                          type="single" 
+                          value={options.palette} 
+                          onValueChange={(v) => v && setOptions({...options, palette: v as ColorPalette})}
+                          className="justify-start bg-black/20 p-1 rounded-lg"
+                          disabled={appState === 'processing'}
+                        >
+                          <ToggleGroupItem value="color" className="flex-1 data-[state=on]:bg-card">Color</ToggleGroupItem>
+                          <ToggleGroupItem value="grayscale" className="flex-1 data-[state=on]:bg-card">Grayscale</ToggleGroupItem>
+                          <ToggleGroupItem value="posterized" className="flex-1 data-[state=on]:bg-card">Posterized</ToggleGroupItem>
+                          <ToggleGroupItem value="blackwhite" className="flex-1 data-[state=on]:bg-card">B&W</ToggleGroupItem>
+                        </ToggleGroup>
+                      </div>
+
+                      {/* Detail */}
+                      <div className="space-y-3">
+                        <Label>Detail Level</Label>
+                        <ToggleGroup 
+                          type="single" 
+                          value={options.detail} 
+                          onValueChange={(v) => v && setOptions({...options, detail: v as DetailLevel})}
+                          className="justify-start bg-black/20 p-1 rounded-lg"
+                          disabled={appState === 'processing'}
+                        >
+                          <ToggleGroupItem value="low" className="flex-1 data-[state=on]:bg-card">Low</ToggleGroupItem>
+                          <ToggleGroupItem value="medium" className="flex-1 data-[state=on]:bg-card">Medium</ToggleGroupItem>
+                          <ToggleGroupItem value="high" className="flex-1 data-[state=on]:bg-card">High</ToggleGroupItem>
+                          <ToggleGroupItem value="ultra" className="flex-1 data-[state=on]:bg-card">Ultra</ToggleGroupItem>
+                        </ToggleGroup>
+                      </div>
+
+                      {/* Colors count */}
+                      <div className="space-y-4">
+                        <div className="flex justify-between items-center">
+                          <Label>Max Colors: {options.colorCount}</Label>
+                        </div>
+                        <Slider 
+                          value={[options.colorCount]} 
+                          min={2} 
+                          max={32} 
+                          step={1}
+                          onValueChange={([val]) => setOptions({...options, colorCount: val})}
+                          disabled={appState === 'processing' || options.palette === 'blackwhite'}
+                          className={options.palette === 'blackwhite' ? 'opacity-50' : ''}
+                        />
+                      </div>
+
+                      {/* Smoothing */}
+                      <div className="flex items-center justify-between p-3 bg-black/20 rounded-lg">
+                        <div className="space-y-0.5">
+                          <Label>Path Smoothing</Label>
+                          <p className="text-xs text-muted-foreground">Applies anti-aliasing to rough edges</p>
+                        </div>
+                        <Switch 
+                          checked={options.smoothing}
+                          onCheckedChange={(checked) => setOptions({...options, smoothing: checked})}
+                          disabled={appState === 'processing'}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-8 pt-6 border-t border-border">
+                    <Button 
+                      size="lg" 
+                      className="w-full text-base font-semibold shadow-[0_0_20px_rgba(79,70,229,0.3)] hover:shadow-[0_0_30px_rgba(79,70,229,0.5)] transition-all"
+                      disabled={appState === 'processing'}
+                      onClick={handleVectorize}
+                    >
+                      {appState === 'processing' ? 'Processing...' : 'Vectorize Image'}
+                    </Button>
+                    <div className="mt-4 flex justify-center">
+                      <Button variant="ghost" size="sm" onClick={handleReset} disabled={appState === 'processing'}>
+                        Cancel
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+
+            {/* RESULT STATE */}
+            {appState === 'result' && result && (
+              <motion.div
+                key="result"
+                initial={{ opacity: 0, scale: 0.98 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.4 }}
+                className="w-full space-y-6"
+              >
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {/* Original */}
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-muted-foreground">Original Raster</Label>
+                      <span className="text-xs font-mono text-muted-foreground bg-secondary px-2 py-1 rounded">
+                        {result.originalSizeKb} KB
+                      </span>
+                    </div>
+                    <div className="bg-card border border-border rounded-xl p-2 aspect-square md:aspect-video checkerboard overflow-hidden flex items-center justify-center relative">
+                      <img 
+                        src={result.originalUrl} 
+                        alt="Original" 
+                        className="max-w-full max-h-full object-contain"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Vector SVG */}
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-primary font-semibold flex items-center gap-2">
+                        <Wand2 className="w-4 h-4" /> Vector SVG
+                      </Label>
+                      <span className="text-xs font-mono text-primary bg-primary/10 px-2 py-1 rounded">
+                        {result.svgSizeKb} KB
+                      </span>
+                    </div>
+                    <div className="bg-card border-2 border-primary/30 rounded-xl p-2 aspect-square md:aspect-video checkerboard overflow-hidden flex items-center justify-center relative">
+                      <div 
+                        className="w-full h-full flex items-center justify-center [&>svg]:max-w-full [&>svg]:max-h-full [&>svg]:w-auto [&>svg]:h-auto"
+                        dangerouslySetInnerHTML={{ __html: result.svgString }} 
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Actions */}
+                <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-6 mt-6 border-t border-border/50">
+                  <Button 
+                    size="lg" 
+                    className="w-full sm:w-auto min-w-[200px] text-base font-semibold"
+                    onClick={() => downloadSvg(result.svgString, result.originalFile.name)}
+                  >
+                    <Download className="w-5 h-5 mr-2" />
+                    Download SVG
+                  </Button>
+                  <Button 
+                    variant="secondary" 
+                    size="lg" 
+                    className="w-full sm:w-auto"
+                    onClick={handleTryAgain}
+                  >
+                    <RotateCcw className="w-4 h-4 mr-2" />
+                    Tweak Settings
+                  </Button>
+                  <Button 
+                    variant="ghost" 
+                    size="lg" 
+                    className="w-full sm:w-auto"
+                    onClick={handleReset}
+                  >
+                    <Plus className="w-4 h-4 mr-2" />
+                    New Image
+                  </Button>
+                </div>
+              </motion.div>
+            )}
+
+          </AnimatePresence>
+        </main>
+      </div>
+    </div>
+  );
+}
