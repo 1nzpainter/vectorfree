@@ -45,13 +45,21 @@ export function useVectorizer() {
 
       setProgress(30);
 
+      // Slowly advance progress while the server works (30 → 85 over ~60 s)
+      let fakeP = 30;
+      const ticker = setInterval(() => {
+        fakeP = Math.min(85, fakeP + (85 - fakeP) * 0.04);
+        setProgress(Math.round(fakeP));
+      }, 800);
+
       const response = await fetch('/api/vectorize', {
         method: 'POST',
         body: form,
         signal: ctrl.signal,
       });
 
-      setProgress(80);
+      clearInterval(ticker);
+      setProgress(90);
 
       if (!response.ok) {
         const body = await response.json().catch(() => ({ error: 'Server error' }));
@@ -70,6 +78,7 @@ export function useVectorizer() {
         originalSizeKb: Math.round(file.size / 1024),
       });
     } catch (e) {
+      clearInterval(ticker);
       if ((e as Error).name === 'AbortError') return;
       setError(e instanceof Error ? e.message : 'Vectorization failed');
     } finally {
