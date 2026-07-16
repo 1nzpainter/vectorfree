@@ -8,7 +8,10 @@ import {
   Download,
   RotateCcw,
   Plus,
-  AlertCircle
+  AlertCircle,
+  ZoomIn,
+  ZoomOut,
+  Maximize2,
 } from 'lucide-react';
 import { 
   useVectorizer, 
@@ -116,6 +119,74 @@ export function Home() {
   const handleTryAgain = () => {
     setAppState('settings');
   };
+
+  // ── Zoom / pan state (shared across both result panels) ──────────────────
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const isPanning = useRef(false);
+  const panStart = useRef({ mx: 0, my: 0, px: 0, py: 0 });
+
+  // Reset zoom whenever we enter the result view
+  useEffect(() => {
+    if (appState === 'result') { setZoom(1); setPan({ x: 0, y: 0 }); }
+  }, [appState]);
+
+  const MIN_ZOOM = 1;
+  const MAX_ZOOM = 10;
+
+  const changeZoom = useCallback((next: number, origin?: { x: number; y: number }) => {
+    setZoom(prev => {
+      const clamped = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, next));
+      if (clamped === MIN_ZOOM) { setPan({ x: 0, y: 0 }); return clamped; }
+      if (origin) {
+        // Keep the point under the cursor fixed while zooming
+        setPan(p => ({
+          x: origin.x + (p.x - origin.x) * (clamped / prev),
+          y: origin.y + (p.y - origin.y) * (clamped / prev),
+        }));
+      }
+      return clamped;
+    });
+  }, []);
+
+  const onWheel = useCallback((e: React.WheelEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const rect = e.currentTarget.getBoundingClientRect();
+    const origin = {
+      x: e.clientX - rect.left - rect.width / 2,
+      y: e.clientY - rect.top - rect.height / 2,
+    };
+    setZoom(prev => {
+      const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+      const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, prev * factor));
+      if (next === MIN_ZOOM) { setPan({ x: 0, y: 0 }); return next; }
+      setPan(p => ({
+        x: origin.x + (p.x - origin.x) * (next / prev),
+        y: origin.y + (p.y - origin.y) * (next / prev),
+      }));
+      return next;
+    });
+  }, []);
+
+  const onMouseDown = useCallback((e: React.MouseEvent) => {
+    if (zoom <= 1) return;
+    isPanning.current = true;
+    panStart.current = { mx: e.clientX, my: e.clientY, px: pan.x, py: pan.y };
+    e.currentTarget.setAttribute('data-panning', 'true');
+  }, [zoom, pan]);
+
+  const onMouseMove = useCallback((e: React.MouseEvent) => {
+    if (!isPanning.current) return;
+    setPan({
+      x: panStart.current.px + (e.clientX - panStart.current.mx),
+      y: panStart.current.py + (e.clientY - panStart.current.my),
+    });
+  }, []);
+
+  const onMouseUp = useCallback((e: React.MouseEvent) => {
+    isPanning.current = false;
+    e.currentTarget.removeAttribute('data-panning');
+  }, []);
 
   return (
     <div className="min-h-[100dvh] flex flex-col items-center justify-center p-4 md:p-8">
@@ -334,8 +405,45 @@ export function Home() {
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.4 }}
-                className="w-full space-y-6"
+                className="w-full space-y-4"
               >
+                {/* Zoom toolbar */}
+                <div className="flex items-center justify-between bg-card border border-border rounded-xl px-4 py-2">
+                  <span className="text-xs text-muted-foreground select-none">
+                    Scroll to zoom · Drag to pan
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      className="p-1.5 rounded-md hover:bg-muted transition-colors disabled:opacity-40"
+                      onClick={() => changeZoom(zoom / 1.3)}
+                      disabled={zoom <= MIN_ZOOM}
+                      title="Zoom out"
+                    >
+                      <ZoomOut className="w-4 h-4" />
+                    </button>
+                    <span className="text-sm font-mono w-14 text-center tabular-nums">
+                      {Math.round(zoom * 100)}%
+                    </span>
+                    <button
+                      className="p-1.5 rounded-md hover:bg-muted transition-colors disabled:opacity-40"
+                      onClick={() => changeZoom(zoom * 1.3)}
+                      disabled={zoom >= MAX_ZOOM}
+                      title="Zoom in"
+                    >
+                      <ZoomIn className="w-4 h-4" />
+                    </button>
+                    <div className="w-px h-4 bg-border mx-1" />
+                    <button
+                      className="p-1.5 rounded-md hover:bg-muted transition-colors disabled:opacity-40"
+                      onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }); }}
+                      disabled={zoom === 1}
+                      title="Reset zoom"
+                    >
+                      <Maximize2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   {/* Original */}
                   <div className="space-y-3">
@@ -345,12 +453,35 @@ export function Home() {
                         {result.originalSizeKb} KB
                       </span>
                     </div>
-                    <div className="bg-card border border-border rounded-xl p-2 aspect-square md:aspect-video checkerboard overflow-hidden flex items-center justify-center relative">
-                      <img 
-                        src={result.originalUrl} 
-                        alt="Original" 
-                        className="max-w-full max-h-full object-contain"
-                      />
+                    <div
+                      className="bg-card border border-border rounded-xl aspect-square md:aspect-video checkerboard overflow-hidden flex items-center justify-center relative select-none"
+                      style={{ cursor: zoom > 1 ? 'grab' : 'default' }}
+                      onWheel={onWheel}
+                      onMouseDown={onMouseDown}
+                      onMouseMove={onMouseMove}
+                      onMouseUp={onMouseUp}
+                      onMouseLeave={onMouseUp}
+                    >
+                      <div
+                        style={{
+                          transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+                          transformOrigin: 'center center',
+                          transition: isPanning.current ? 'none' : 'transform 0.05s ease-out',
+                          willChange: 'transform',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          width: '100%',
+                          height: '100%',
+                        }}
+                      >
+                        <img
+                          src={result.originalUrl}
+                          alt="Original"
+                          className="max-w-full max-h-full object-contain pointer-events-none"
+                          draggable={false}
+                        />
+                      </div>
                     </div>
                   </div>
 
@@ -364,37 +495,56 @@ export function Home() {
                         {result.svgSizeKb} KB
                       </span>
                     </div>
-                    <div className="bg-card border-2 border-primary/30 rounded-xl p-2 aspect-square md:aspect-video checkerboard overflow-hidden flex items-center justify-center relative">
-                      <div 
-                        className="w-full h-full flex items-center justify-center [&>svg]:max-w-full [&>svg]:max-h-full [&>svg]:w-auto [&>svg]:h-auto"
-                        dangerouslySetInnerHTML={{ __html: result.svgString }} 
+                    <div
+                      className="bg-card border-2 border-primary/30 rounded-xl aspect-square md:aspect-video checkerboard overflow-hidden flex items-center justify-center relative select-none"
+                      style={{ cursor: zoom > 1 ? 'grab' : 'default' }}
+                      onWheel={onWheel}
+                      onMouseDown={onMouseDown}
+                      onMouseMove={onMouseMove}
+                      onMouseUp={onMouseUp}
+                      onMouseLeave={onMouseUp}
+                    >
+                      <div
+                        style={{
+                          transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+                          transformOrigin: 'center center',
+                          transition: isPanning.current ? 'none' : 'transform 0.05s ease-out',
+                          willChange: 'transform',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          width: '100%',
+                          height: '100%',
+                        }}
+                        className="[&>svg]:max-w-full [&>svg]:max-h-full [&>svg]:w-auto [&>svg]:h-auto pointer-events-none"
+                        dangerouslySetInnerHTML={{ __html: result.svgString }}
                       />
                     </div>
                   </div>
                 </div>
 
                 {/* Actions */}
-                <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-6 mt-6 border-t border-border/50">
-                  <Button 
-                    size="lg" 
+                <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-6 mt-2 border-t border-border/50">
+                  <Button
+                    size="lg"
                     className="w-full sm:w-auto min-w-[200px] text-base font-semibold"
                     onClick={() => downloadSvg(result.svgString, result.originalFile.name)}
                   >
                     <Download className="w-5 h-5 mr-2" />
                     Download SVG
                   </Button>
-                  <Button 
-                    variant="secondary" 
-                    size="lg" 
+                  <Button
+                    variant="secondary"
+                    size="lg"
                     className="w-full sm:w-auto"
                     onClick={handleTryAgain}
                   >
                     <RotateCcw className="w-4 h-4 mr-2" />
                     Tweak Settings
                   </Button>
-                  <Button 
-                    variant="ghost" 
-                    size="lg" 
+                  <Button
+                    variant="ghost"
+                    size="lg"
                     className="w-full sm:w-auto"
                     onClick={handleReset}
                   >
