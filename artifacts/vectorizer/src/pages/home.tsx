@@ -252,10 +252,10 @@ export function Home() {
                           className="justify-start bg-black/20 p-1 rounded-lg"
                           disabled={appState === 'processing'}
                         >
-                          <ToggleGroupItem value="color" className="flex-1 data-[state=on]:bg-card">Color</ToggleGroupItem>
-                          <ToggleGroupItem value="grayscale" className="flex-1 data-[state=on]:bg-card">Grayscale</ToggleGroupItem>
-                          <ToggleGroupItem value="posterized" className="flex-1 data-[state=on]:bg-card">Posterized</ToggleGroupItem>
-                          <ToggleGroupItem value="blackwhite" className="flex-1 data-[state=on]:bg-card">B&W</ToggleGroupItem>
+                          <ToggleGroupItem value="color" className="flex-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">Color</ToggleGroupItem>
+                          <ToggleGroupItem value="grayscale" className="flex-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">Grayscale</ToggleGroupItem>
+                          <ToggleGroupItem value="posterized" className="flex-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">Posterized</ToggleGroupItem>
+                          <ToggleGroupItem value="blackwhite" className="flex-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">B&W</ToggleGroupItem>
                         </ToggleGroup>
                       </div>
 
@@ -269,10 +269,10 @@ export function Home() {
                           className="justify-start bg-black/20 p-1 rounded-lg"
                           disabled={appState === 'processing'}
                         >
-                          <ToggleGroupItem value="low" className="flex-1 data-[state=on]:bg-card">Low</ToggleGroupItem>
-                          <ToggleGroupItem value="medium" className="flex-1 data-[state=on]:bg-card">Medium</ToggleGroupItem>
-                          <ToggleGroupItem value="high" className="flex-1 data-[state=on]:bg-card">High</ToggleGroupItem>
-                          <ToggleGroupItem value="ultra" className="flex-1 data-[state=on]:bg-card">Ultra</ToggleGroupItem>
+                          <ToggleGroupItem value="low" className="flex-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">Low</ToggleGroupItem>
+                          <ToggleGroupItem value="medium" className="flex-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">Medium</ToggleGroupItem>
+                          <ToggleGroupItem value="high" className="flex-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">High</ToggleGroupItem>
+                          <ToggleGroupItem value="ultra" className="flex-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">Ultra</ToggleGroupItem>
                         </ToggleGroup>
                       </div>
 
