@@ -112,9 +112,9 @@ async function traceColor(img: Jimp, detail: Detail, smoothingLevel: number, col
   });
 
   const opts = potraceOpts(detail, smoothingLevel);
-  const layers: string[] = [];
 
-  for (const color of colors) {
+  // Trace all colour masks in parallel — each is independent
+  const layerResults = await Promise.all(colors.map(async (color) => {
     const r = (color >> 16) & 0xff;
     const g = (color >> 8) & 0xff;
     const b = color & 0xff;
@@ -135,10 +135,12 @@ async function traceColor(img: Jimp, detail: Detail, smoothingLevel: number, col
         err ? rej(err) : res(s)
       )
     );
-    const paths = extractPaths(svg);
-    if (paths) layers.push(`<g fill="${hexColor(r, g, b)}">${paths}</g>`);
-  }
+    return extractPaths(svg)
+      ? `<g fill="${hexColor(r, g, b)}">${extractPaths(svg)}</g>`
+      : "";
+  }));
 
+  const layers = layerResults.filter(Boolean);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${layers.join("")}</svg>`;
 }
 
@@ -153,8 +155,9 @@ router.post("/vectorize", upload.single("image"), async (req, res) => {
 
     const img = await Jimp.read(req.file.buffer);
 
-    // Cap resolution to keep tracing fast
-    const MAX = 1024;
+    // Color mode is much more expensive (one Potrace call per color), so use a
+    // lower resolution cap to keep processing time reasonable.
+    const MAX = palette === "color" ? 512 : 1024;
     if (img.getWidth() > MAX || img.getHeight() > MAX) img.scaleToFit(MAX, MAX);
 
     // Potrace traces dark regions — invert dark-background images so light
