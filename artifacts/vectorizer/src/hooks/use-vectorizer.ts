@@ -28,19 +28,28 @@ const DETAIL_MAP: Record<DetailLevel, { ltres: number; qtres: number; pathomit: 
 
 function buildTracerOptions(opts: VectorizerOptions) {
   const detail = DETAIL_MAP[opts.detail];
+
+  // When smoothing is on, relax path-fitting thresholds so curves have fewer
+  // anchor points and flow more organically, and blur before tracing to reduce
+  // pixel noise. Right-angle enhancement is disabled because it artificially
+  // sharpens corners that should be rounded.
+  const smoothMult = opts.smoothing ? 3 : 1;
+
   const base = {
-    ...detail,
+    ltres: detail.ltres * smoothMult,
+    qtres: detail.qtres * smoothMult,
+    pathomit: detail.pathomit,
     numberofcolors: opts.colorCount,
     colorsampling: 2,
     colorquantcycles: 3,
-    roundcoords: 1,
+    roundcoords: opts.smoothing ? 0 : 1,   // 0 = more decimal places = smoother curves
     viewbox: true,
     desc: false,
-    blurradius: opts.smoothing ? 1 : 0,
-    blurdelta: opts.smoothing ? 20 : 0,
+    blurradius: opts.smoothing ? 3 : 0,    // stronger pre-blur when smoothing
+    blurdelta: opts.smoothing ? 64 : 0,    // wider colour-difference window for blur
     strokewidth: 0,
-    linefilter: false,
-    rightangleenhance: true,
+    linefilter: opts.smoothing,             // filter out tiny noisy path segments
+    rightangleenhance: !opts.smoothing,     // sharp corners only when smoothing is off
   };
 
   if (opts.palette === 'blackwhite') {
