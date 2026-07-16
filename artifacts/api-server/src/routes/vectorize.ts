@@ -20,13 +20,28 @@ const DETAIL_OPTS: Record<Detail, { turdsize: number; alphamax: number; opttoler
 function potraceOpts(detail: Detail, smoothingLevel: number) {
   const d = DETAIL_OPTS[detail];
   const t = smoothingLevel / 100; // 0–1
+  // alphamax: 0 = all cusps, 1.3333 = all smooth curves — higher = smoother
+  // opttolerance: how much path segments can deviate from optimal — higher = longer/smoother arcs
   return {
     turdsize:     d.turdsize,
-    alphamax:     Math.max(0, d.alphamax - 1.0 * t),
+    alphamax:     d.alphamax + (1.3333 - d.alphamax) * t,
     opticurve:    true,
-    opttolerance: d.opttolerance * (1 + 3 * t),
+    opttolerance: d.opttolerance + (2.0 - d.opttolerance) * t,
     threshold:    potrace.Potrace.THRESHOLD_AUTO,
   };
+}
+
+/**
+ * Pre-blur the image before tracing. This is the primary mechanism for
+ * smoothing — blurring the raster turns hard pixel-staircase edges into
+ * soft gradients, so Potrace fits long smooth Bézier arcs instead of
+ * tracing every pixel corner.
+ * smoothingLevel 0 → no blur; smoothingLevel 100 → blur radius 6
+ */
+function applyPreBlur(img: Jimp, smoothingLevel: number): void {
+  if (smoothingLevel <= 0) return;
+  const radius = Math.max(1, Math.round((smoothingLevel / 100) * 6));
+  img.blur(radius);
 }
 
 function hexColor(r: number, g: number, b: number) {
@@ -146,6 +161,10 @@ router.post("/vectorize", upload.single("image"), async (req, res) => {
     // strokes/subjects become the foreground that gets traced.
     const dark = isDarkImage(img);
     if (dark) img.invert();
+
+    // Pre-blur converts hard pixel-staircase edges into soft gradients so
+    // Potrace fits long smooth Bézier arcs rather than tracing every pixel corner.
+    applyPreBlur(img, smoothingLevel);
 
     let svg: string;
 
