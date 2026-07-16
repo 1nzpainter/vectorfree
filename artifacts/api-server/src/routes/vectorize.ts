@@ -37,6 +37,19 @@ function extractPaths(svg: string): string {
   return match ? match.map(p => p + "/>").join("") : "";
 }
 
+/** Returns true when the image is predominantly dark (avg luminance < 128) */
+function isDarkImage(img: Jimp): boolean {
+  let total = 0, count = 0;
+  const w = img.getWidth(), h = img.getHeight();
+  img.scan(0, 0, w, h, (_x, _y, idx) => {
+    const { data } = img.bitmap;
+    if (data[idx + 3] < 16) return; // skip transparent
+    total += data[idx] * 0.299 + data[idx + 1] * 0.587 + data[idx + 2] * 0.114;
+    count++;
+  });
+  return count > 0 && (total / count) < 110;
+}
+
 async function traceBlackWhite(buf: Buffer, detail: Detail, smoothing: boolean): Promise<string> {
   const opts = potraceOpts(detail, smoothing);
   return new Promise((res, rej) =>
@@ -46,7 +59,6 @@ async function traceBlackWhite(buf: Buffer, detail: Detail, smoothing: boolean):
 
 async function traceGrayscale(img: Jimp, detail: Detail, smoothing: boolean, steps: number): Promise<string> {
   const buf = await img.clone().greyscale().getBufferAsync(Jimp.MIME_PNG);
-  const d = DETAIL_OPTS[detail];
   const opts = {
     ...potraceOpts(detail, smoothing),
     steps,
@@ -127,6 +139,11 @@ router.post("/vectorize", upload.single("image"), async (req, res) => {
     const MAX = 1024;
     if (img.getWidth() > MAX || img.getHeight() > MAX) img.scaleToFit(MAX, MAX);
 
+    // Potrace traces dark regions — invert dark-background images so light
+    // strokes/subjects become the foreground that gets traced.
+    const dark = isDarkImage(img);
+    if (dark) img.invert();
+
     let svg: string;
 
     if (palette === "blackwhite") {
@@ -137,7 +154,6 @@ router.post("/vectorize", upload.single("image"), async (req, res) => {
     } else if (palette === "posterized") {
       svg = await traceGrayscale(img, detail, smoothing, Math.min(colorCount, 4));
     } else {
-      // color
       svg = await traceColor(img, detail, smoothing, colorCount);
     }
 
