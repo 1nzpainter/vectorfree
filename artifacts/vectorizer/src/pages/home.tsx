@@ -13,6 +13,9 @@ import {
   ZoomOut,
   Maximize2,
   SunMoon,
+  ChevronDown,
+  Code,
+  FileDown,
 } from 'lucide-react';
 import { 
   useVectorizer, 
@@ -27,6 +30,12 @@ import { Switch } from '@/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Progress } from '@/components/ui/progress';
 import { Label } from '@/components/ui/label';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 // States: 'upload' | 'settings' | 'processing' | 'result'
 type AppState = 'upload' | 'settings' | 'processing' | 'result';
@@ -558,14 +567,33 @@ export function Home() {
 
                 {/* Actions */}
                 <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-6 mt-2 border-t border-border/50">
-                  <Button
-                    size="lg"
-                    className="w-full sm:w-auto min-w-[200px] text-base font-semibold"
-                    onClick={() => downloadSvg(svgInverted ? invertSvgColors(result.svgString) : result.svgString, result.originalFile.name)}
-                  >
-                    <Download className="w-5 h-5 mr-2" />
-                    Download SVG
-                  </Button>
+                  <div className="flex w-full sm:w-auto">
+                    <Button
+                      size="lg"
+                      className="flex-1 sm:flex-none sm:min-w-[180px] text-base font-semibold rounded-r-none border-r border-primary-border/40"
+                      onClick={() => downloadSvg(svgInverted ? invertSvgColors(result.svgString) : result.svgString, result.originalFile.name)}
+                    >
+                      <FileDown className="w-5 h-5 mr-2" />
+                      Download SVG
+                    </Button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button size="lg" className="rounded-l-none px-3 text-base font-semibold">
+                          <ChevronDown className="w-4 h-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-52">
+                        <DropdownMenuItem onClick={() => downloadSvg(svgInverted ? invertSvgColors(result.svgString) : result.svgString, result.originalFile.name)}>
+                          <FileDown className="w-4 h-4 mr-2" />
+                          Download .svg file
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => navigator.clipboard.writeText(svgInverted ? invertSvgColors(result.svgString) : result.svgString)}>
+                          <Code className="w-4 h-4 mr-2" />
+                          Copy SVG code
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
                   <Button
                     variant="secondary"
                     size="lg"
