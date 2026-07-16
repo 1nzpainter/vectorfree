@@ -12,6 +12,7 @@ import {
   ZoomIn,
   ZoomOut,
   Maximize2,
+  SunMoon,
 } from 'lucide-react';
 import { 
   useVectorizer, 
@@ -119,6 +120,24 @@ export function Home() {
   const handleTryAgain = () => {
     setAppState('settings');
   };
+
+  // ── Invert state ─────────────────────────────────────────────────────────
+  const [svgInverted, setSvgInverted] = useState(false);
+
+  // Reset invert when a new result arrives
+  useEffect(() => { if (result) setSvgInverted(false); }, [result]);
+
+  function invertSvgColors(svg: string): string {
+    const withBg = svg.replace(/<svg([^>]*)>/, (_, attrs) =>
+      `<svg${attrs}><rect width="100%" height="100%" fill="#000000"/>`
+    );
+    return withBg.replace(/fill="(#[0-9a-fA-F]{6})"/g, (_, hex) => {
+      const r = (255 - parseInt(hex.slice(1, 3), 16)).toString(16).padStart(2, '0');
+      const g = (255 - parseInt(hex.slice(3, 5), 16)).toString(16).padStart(2, '0');
+      const b = (255 - parseInt(hex.slice(5, 7), 16)).toString(16).padStart(2, '0');
+      return `fill="#${r}${g}${b}"`;
+    });
+  }
 
   // ── Zoom / pan state (shared across both result panels) ──────────────────
   const [zoom, setZoom] = useState(1);
@@ -447,6 +466,14 @@ export function Home() {
                     >
                       <Maximize2 className="w-4 h-4" />
                     </button>
+                    <div className="w-px h-4 bg-border mx-1" />
+                    <button
+                      className={`p-1.5 rounded-md transition-colors ${svgInverted ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'}`}
+                      onClick={() => setSvgInverted(v => !v)}
+                      title="Invert SVG colours"
+                    >
+                      <SunMoon className="w-4 h-4" />
+                    </button>
                   </div>
                 </div>
 
@@ -523,7 +550,7 @@ export function Home() {
                           height: '100%',
                         }}
                         className="[&>svg]:max-w-full [&>svg]:max-h-full [&>svg]:w-auto [&>svg]:h-auto pointer-events-none"
-                        dangerouslySetInnerHTML={{ __html: result.svgString }}
+                        dangerouslySetInnerHTML={{ __html: svgInverted ? invertSvgColors(result.svgString) : result.svgString }}
                       />
                     </div>
                   </div>
@@ -534,7 +561,7 @@ export function Home() {
                   <Button
                     size="lg"
                     className="w-full sm:w-auto min-w-[200px] text-base font-semibold"
-                    onClick={() => downloadSvg(result.svgString, result.originalFile.name)}
+                    onClick={() => downloadSvg(svgInverted ? invertSvgColors(result.svgString) : result.svgString, result.originalFile.name)}
                   >
                     <Download className="w-5 h-5 mr-2" />
                     Download SVG

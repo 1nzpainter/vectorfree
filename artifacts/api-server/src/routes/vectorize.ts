@@ -37,6 +37,23 @@ function extractPaths(svg: string): string {
   return match ? match.map(p => p + "/>").join("") : "";
 }
 
+/** Invert all hex fill colours in an SVG and inject a black background rect.
+ *  Used to restore the original dark-background appearance after we inverted
+ *  the source image so potrace could find light strokes. */
+function invertSvgColors(svg: string): string {
+  // Insert black background rect right after the opening <svg ...> tag
+  const withBg = svg.replace(/<svg([^>]*)>/, (_, attrs) =>
+    `<svg${attrs}><rect width="100%" height="100%" fill="#000000"/>`
+  );
+  // Invert every hex fill colour (#rrggbb)
+  return withBg.replace(/fill="(#[0-9a-fA-F]{6})"/g, (_, hex) => {
+    const r = (255 - parseInt(hex.slice(1, 3), 16)).toString(16).padStart(2, "0");
+    const g = (255 - parseInt(hex.slice(3, 5), 16)).toString(16).padStart(2, "0");
+    const b = (255 - parseInt(hex.slice(5, 7), 16)).toString(16).padStart(2, "0");
+    return `fill="#${r}${g}${b}"`;
+  });
+}
+
 /** Returns true when the image is predominantly dark (avg luminance < 128) */
 function isDarkImage(img: Jimp): boolean {
   let total = 0, count = 0;
@@ -156,6 +173,11 @@ router.post("/vectorize", upload.single("image"), async (req, res) => {
     } else {
       svg = await traceColor(img, detail, smoothing, colorCount);
     }
+
+    // Restore original appearance: when we inverted the image so potrace could
+    // find light-on-dark strokes, flip the output colours back so the SVG
+    // matches the source (e.g. white strokes on black background).
+    if (dark) svg = invertSvgColors(svg);
 
     res.setHeader("Content-Type", "image/svg+xml");
     res.send(svg);
