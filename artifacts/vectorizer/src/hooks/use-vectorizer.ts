@@ -16,6 +16,7 @@ export interface VectorizerResult {
   originalUrl: string;
   svgSizeKb: number;
   originalSizeKb: number;
+  wasInverted: boolean;
 }
 
 export function useVectorizer() {
@@ -66,6 +67,7 @@ export function useVectorizer() {
         throw new Error(body.error ?? `Server returned ${response.status}`);
       }
 
+      const wasInverted = response.headers.get('X-Was-Inverted') === 'true';
       const svgString = await response.text();
       setProgress(100);
 
@@ -76,6 +78,7 @@ export function useVectorizer() {
         originalUrl,
         svgSizeKb: Math.round(svgString.length / 1024),
         originalSizeKb: Math.round(file.size / 1024),
+        wasInverted,
       });
     } catch (e) {
       clearInterval(ticker);

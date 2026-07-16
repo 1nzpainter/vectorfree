@@ -133,19 +133,16 @@ export function Home() {
   // ── Invert state ─────────────────────────────────────────────────────────
   const [svgInverted, setSvgInverted] = useState(false);
 
-  // Reset invert when a new result arrives
-  useEffect(() => { if (result) setSvgInverted(false); }, [result]);
+  // Auto-enable invert when the server flagged the image as dark; reset otherwise
+  useEffect(() => {
+    if (result) setSvgInverted(result.wasInverted);
+  }, [result]);
 
-  function invertSvgColors(svg: string): string {
-    const withBg = svg.replace(/<svg([^>]*)>/, (_, attrs) =>
-      `<svg${attrs}><rect width="100%" height="100%" fill="#000000"/>`
+  /** Return an SVG string with a CSS invert filter baked in for download */
+  function svgWithInvert(svg: string): string {
+    return svg.replace(/<svg([^>]*)>/, (_, attrs) =>
+      `<svg${attrs} style="filter:invert(1)"><rect width="100%" height="100%" fill="black"/>`
     );
-    return withBg.replace(/fill="(#[0-9a-fA-F]{6})"/g, (_, hex) => {
-      const r = (255 - parseInt(hex.slice(1, 3), 16)).toString(16).padStart(2, '0');
-      const g = (255 - parseInt(hex.slice(3, 5), 16)).toString(16).padStart(2, '0');
-      const b = (255 - parseInt(hex.slice(5, 7), 16)).toString(16).padStart(2, '0');
-      return `fill="#${r}${g}${b}"`;
-    });
   }
 
   // ── Zoom / pan state (shared across both result panels) ──────────────────
@@ -557,9 +554,10 @@ export function Home() {
                           justifyContent: 'center',
                           width: '100%',
                           height: '100%',
+                          filter: svgInverted ? 'invert(1)' : undefined,
                         }}
                         className="[&>svg]:max-w-full [&>svg]:max-h-full [&>svg]:w-auto [&>svg]:h-auto pointer-events-none"
-                        dangerouslySetInnerHTML={{ __html: svgInverted ? invertSvgColors(result.svgString) : result.svgString }}
+                        dangerouslySetInnerHTML={{ __html: result.svgString }}
                       />
                     </div>
                   </div>
@@ -571,7 +569,7 @@ export function Home() {
                     <Button
                       size="lg"
                       className="flex-1 sm:flex-none sm:min-w-[180px] text-base font-semibold rounded-r-none border-r border-primary-border/40"
-                      onClick={() => downloadSvg(svgInverted ? invertSvgColors(result.svgString) : result.svgString, result.originalFile.name)}
+                      onClick={() => downloadSvg(svgInverted ? svgWithInvert(result.svgString) : result.svgString, result.originalFile.name)}
                     >
                       <FileDown className="w-5 h-5 mr-2" />
                       Download SVG
