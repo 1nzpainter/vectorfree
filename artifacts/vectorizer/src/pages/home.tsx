@@ -59,6 +59,26 @@ export function Home() {
     setAppState('settings');
   }, []);
 
+  // Global paste handler
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      if (appState === 'processing') return;
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const item of Array.from(items)) {
+        if (item.type.startsWith('image/')) {
+          const pastedFile = item.getAsFile();
+          if (pastedFile) {
+            handleFileSelect(pastedFile);
+            break;
+          }
+        }
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [appState, handleFileSelect]);
+
   const onDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault();
   }, []);
@@ -147,7 +167,7 @@ export function Home() {
                     <Upload className="w-8 h-8 text-primary" />
                   </div>
                   <h3 className="text-xl font-semibold mb-2">Drag & drop your image here</h3>
-                  <p className="text-muted-foreground mb-6">or click to browse from your computer</p>
+                  <p className="text-muted-foreground mb-6">or click to browse, or <kbd className="px-1.5 py-0.5 text-xs font-mono rounded bg-background border border-border">Ctrl+V</kbd> to paste</p>
                   <div className="flex gap-2 text-xs text-muted-foreground font-mono">
                     <span className="px-2 py-1 bg-background rounded-md">PNG</span>
                     <span className="px-2 py-1 bg-background rounded-md">JPG</span>
