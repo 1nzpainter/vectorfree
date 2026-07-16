@@ -155,10 +155,16 @@ export function Home() {
     retraceTimerRef.current = setTimeout(() => retrace(val), 600);
   }, [retrace]);
 
-  /** Return an SVG string with a CSS invert filter baked in for download */
+  /** Return an SVG string with colours inverted for download (black↔white fills, black background) */
   function svgWithInvert(svg: string): string {
-    return svg.replace(/<svg([^>]*)>/, (_, attrs) =>
-      `<svg${attrs} style="filter:invert(1)"><rect width="100%" height="100%" fill="black"/>`
+    // Swap fill="black" ↔ fill="white" so dark-on-transparent becomes light-on-dark
+    const swapped = svg
+      .replace(/fill="black"/g, 'fill="__WHITE__"')
+      .replace(/fill="white"/g, 'fill="black"')
+      .replace(/fill="__WHITE__"/g, 'fill="white"');
+    // Inject a black background rect after the opening <svg ...> tag
+    return swapped.replace(/<svg([^>]*)>/, (_, attrs) =>
+      `<svg${attrs}><rect width="100%" height="100%" fill="black"/>`
     );
   }
 
