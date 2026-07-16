@@ -43,10 +43,12 @@ type AppState = 'upload' | 'settings' | 'processing' | 'result';
 export function Home() {
   const { 
     isProcessing, 
+    isRetracing,
     progress, 
     result, 
     error, 
-    vectorize, 
+    vectorize,
+    retrace,
     downloadSvg, 
     reset 
   } = useVectorizer();
@@ -61,7 +63,7 @@ export function Home() {
     palette: 'color',
     detail: 'high',
     colorCount: 16,
-    smoothing: true,
+    smoothingLevel: 50,
   });
 
   const handleFileSelect = useCallback((selectedFile: File) => {
@@ -137,6 +139,21 @@ export function Home() {
   useEffect(() => {
     if (result) setSvgInverted(result.wasInverted);
   }, [result]);
+
+  // ── Post-process smoothing slider ─────────────────────────────────────────
+  const [resultSmoothing, setResultSmoothing] = useState(50);
+  const retraceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Seed the slider from whatever smoothingLevel was used for the trace
+  useEffect(() => {
+    if (result) setResultSmoothing(result.smoothingLevel);
+  }, [result?.smoothingLevel]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const onSmoothingSliderChange = useCallback((val: number) => {
+    setResultSmoothing(val);
+    if (retraceTimerRef.current) clearTimeout(retraceTimerRef.current);
+    retraceTimerRef.current = setTimeout(() => retrace(val), 600);
+  }, [retrace]);
 
   /** Return an SVG string with a CSS invert filter baked in for download */
   function svgWithInvert(svg: string): string {
@@ -401,8 +418,8 @@ export function Home() {
                           <p className="text-xs text-muted-foreground">Applies anti-aliasing to rough edges</p>
                         </div>
                         <Switch 
-                          checked={options.smoothing}
-                          onCheckedChange={(checked) => setOptions({...options, smoothing: checked})}
+                          checked={options.smoothingLevel > 0}
+                          onCheckedChange={(checked) => setOptions({...options, smoothingLevel: checked ? 50 : 0})}
                           disabled={appState === 'processing'}
                         />
                       </div>
@@ -563,6 +580,34 @@ export function Home() {
                   </div>
                 </div>
 
+                {/* Post-process smoothing slider */}
+                <div className="bg-card border border-border rounded-xl px-5 py-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-sm">Path Smoothing</Label>
+                    <div className="flex items-center gap-2">
+                      {isRetracing && (
+                        <svg className="w-3.5 h-3.5 animate-spin text-primary" viewBox="0 0 24 24" fill="none">
+                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
+                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/>
+                        </svg>
+                      )}
+                      <span className="text-xs font-mono text-muted-foreground w-8 text-right">{resultSmoothing}%</span>
+                    </div>
+                  </div>
+                  <Slider
+                    value={[resultSmoothing]}
+                    min={0}
+                    max={100}
+                    step={5}
+                    onValueChange={([val]) => onSmoothingSliderChange(val)}
+                    disabled={isRetracing}
+                  />
+                  <div className="flex justify-between text-xs text-muted-foreground">
+                    <span>Sharp</span>
+                    <span>Smooth</span>
+                  </div>
+                </div>
+
                 {/* Actions */}
                 <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-6 mt-2 border-t border-border/50">
                   <div className="flex w-full sm:w-auto">
@@ -581,11 +626,11 @@ export function Home() {
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" className="w-52">
-                        <DropdownMenuItem onClick={() => downloadSvg(svgInverted ? invertSvgColors(result.svgString) : result.svgString, result.originalFile.name)}>
+                        <DropdownMenuItem onClick={() => downloadSvg(svgInverted ? svgWithInvert(result.svgString) : result.svgString, result.originalFile.name)}>
                           <FileDown className="w-4 h-4 mr-2" />
                           Download .svg file
                         </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => navigator.clipboard.writeText(svgInverted ? invertSvgColors(result.svgString) : result.svgString)}>
+                        <DropdownMenuItem onClick={() => navigator.clipboard.writeText(svgInverted ? svgWithInvert(result.svgString) : result.svgString)}>
                           <Code className="w-4 h-4 mr-2" />
                           Copy SVG code
                         </DropdownMenuItem>

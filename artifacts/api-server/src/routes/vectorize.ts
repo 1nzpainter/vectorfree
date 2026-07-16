@@ -16,14 +16,16 @@ const DETAIL_OPTS: Record<Detail, { turdsize: number; alphamax: number; opttoler
   ultra: { turdsize: 0,  alphamax: 0.7,    opttolerance: 0.1 },
 };
 
-function potraceOpts(detail: Detail, smoothing: boolean) {
+/** smoothingLevel: 0 = sharp/detailed, 100 = maximum smooth curves */
+function potraceOpts(detail: Detail, smoothingLevel: number) {
   const d = DETAIL_OPTS[detail];
+  const t = smoothingLevel / 100; // 0–1
   return {
-    turdsize:    d.turdsize,
-    alphamax:    smoothing ? Math.max(0, d.alphamax - 0.4) : d.alphamax,
-    opticurve:   true,
-    opttolerance: smoothing ? d.opttolerance * 1.8 : d.opttolerance,
-    threshold:   potrace.Potrace.THRESHOLD_AUTO,
+    turdsize:     d.turdsize,
+    alphamax:     Math.max(0, d.alphamax - 1.0 * t),
+    opticurve:    true,
+    opttolerance: d.opttolerance * (1 + 3 * t),
+    threshold:    potrace.Potrace.THRESHOLD_AUTO,
   };
 }
 
@@ -51,17 +53,17 @@ function isDarkImage(img: Jimp): boolean {
   return count > 0 && (total / count) < 110;
 }
 
-async function traceBlackWhite(buf: Buffer, detail: Detail, smoothing: boolean): Promise<string> {
-  const opts = potraceOpts(detail, smoothing);
+async function traceBlackWhite(buf: Buffer, detail: Detail, smoothingLevel: number): Promise<string> {
+  const opts = potraceOpts(detail, smoothingLevel);
   return new Promise((res, rej) =>
     potrace.trace(buf, opts, (err: Error | null, svg: string) => err ? rej(err) : res(svg))
   );
 }
 
-async function traceGrayscale(img: Jimp, detail: Detail, smoothing: boolean, steps: number): Promise<string> {
+async function traceGrayscale(img: Jimp, detail: Detail, smoothingLevel: number, steps: number): Promise<string> {
   const buf = await img.clone().greyscale().getBufferAsync(Jimp.MIME_PNG);
   const opts = {
-    ...potraceOpts(detail, smoothing),
+    ...potraceOpts(detail, smoothingLevel),
     steps,
     fillStrategy: potrace.Posterizer.FILL_MEAN,
     rangeDistribution: potrace.Posterizer.RANGES_AUTO,
@@ -71,7 +73,7 @@ async function traceGrayscale(img: Jimp, detail: Detail, smoothing: boolean, ste
   );
 }
 
-async function traceColor(img: Jimp, detail: Detail, smoothing: boolean, colorCount: number): Promise<string> {
+async function traceColor(img: Jimp, detail: Detail, smoothingLevel: number, colorCount: number): Promise<string> {
   const w = img.getWidth();
   const h = img.getHeight();
 
@@ -94,7 +96,7 @@ async function traceColor(img: Jimp, detail: Detail, smoothing: boolean, colorCo
     return lum(b) - lum(a);
   });
 
-  const opts = potraceOpts(detail, smoothing);
+  const opts = potraceOpts(detail, smoothingLevel);
   const layers: string[] = [];
 
   for (const color of colors) {
@@ -131,7 +133,7 @@ router.post("/vectorize", upload.single("image"), async (req, res) => {
 
     const palette  = (req.body.palette  as Palette) ?? "color";
     const detail   = (req.body.detail   as Detail)  ?? "high";
-    const smoothing = req.body.smoothing === "true";
+    const smoothingLevel = Math.min(100, Math.max(0, parseInt(req.body.smoothingLevel ?? "50", 10)));
     const colorCount = Math.min(32, Math.max(2, parseInt(req.body.colorCount ?? "16", 10)));
 
     const img = await Jimp.read(req.file.buffer);
@@ -149,13 +151,13 @@ router.post("/vectorize", upload.single("image"), async (req, res) => {
 
     if (palette === "blackwhite") {
       const buf = await img.clone().greyscale().getBufferAsync(Jimp.MIME_PNG);
-      svg = await traceBlackWhite(buf, detail, smoothing);
+      svg = await traceBlackWhite(buf, detail, smoothingLevel);
     } else if (palette === "grayscale") {
-      svg = await traceGrayscale(img, detail, smoothing, Math.min(colorCount, 5));
+      svg = await traceGrayscale(img, detail, smoothingLevel, Math.min(colorCount, 5));
     } else if (palette === "posterized") {
-      svg = await traceGrayscale(img, detail, smoothing, Math.min(colorCount, 4));
+      svg = await traceGrayscale(img, detail, smoothingLevel, Math.min(colorCount, 4));
     } else {
-      svg = await traceColor(img, detail, smoothing, colorCount);
+      svg = await traceColor(img, detail, smoothingLevel, colorCount);
     }
 
     // Tell the client the image was pre-inverted so it can mirror that in the display.

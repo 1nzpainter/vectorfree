@@ -7,7 +7,8 @@ export interface VectorizerOptions {
   palette: ColorPalette;
   detail: DetailLevel;
   colorCount: number;
-  smoothing: boolean;
+  /** 0 = sharp/detailed, 100 = maximum smooth */
+  smoothingLevel: number;
 }
 
 export interface VectorizerResult {
@@ -17,10 +18,38 @@ export interface VectorizerResult {
   svgSizeKb: number;
   originalSizeKb: number;
   wasInverted: boolean;
+  smoothingLevel: number;
+  savedOptions: VectorizerOptions;
+}
+
+async function postVectorize(
+  file: File,
+  opts: VectorizerOptions,
+  smoothingLevel: number,
+  signal?: AbortSignal,
+): Promise<{ svg: string; wasInverted: boolean }> {
+  const form = new FormData();
+  form.append('image', file);
+  form.append('palette', opts.palette);
+  form.append('detail', opts.detail);
+  form.append('colorCount', String(opts.colorCount));
+  form.append('smoothingLevel', String(smoothingLevel));
+
+  const response = await fetch('/api/vectorize', { method: 'POST', body: form, signal });
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({ error: 'Server error' }));
+    throw new Error(body.error ?? `Server returned ${response.status}`);
+  }
+
+  const wasInverted = response.headers.get('X-Was-Inverted') === 'true';
+  const svg = await response.text();
+  return { svg, wasInverted };
 }
 
 export function useVectorizer() {
   const [isProcessing, setIsProcessing] = useState(false);
+  const [isRetracing, setIsRetracing] = useState(false);
   const [progress, setProgress] = useState(0);
   const [result, setResult] = useState<VectorizerResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -36,49 +65,28 @@ export function useVectorizer() {
     setResult(null);
     setProgress(10);
 
+    let fakeP = 10;
+    const ticker = setInterval(() => {
+      fakeP = Math.min(85, fakeP + (85 - fakeP) * 0.04);
+      setProgress(Math.round(fakeP));
+    }, 800);
+
     try {
-      const form = new FormData();
-      form.append('image', file);
-      form.append('palette', opts.palette);
-      form.append('detail', opts.detail);
-      form.append('colorCount', String(opts.colorCount));
-      form.append('smoothing', String(opts.smoothing));
-
       setProgress(30);
-
-      // Slowly advance progress while the server works (30 → 85 over ~60 s)
-      let fakeP = 30;
-      const ticker = setInterval(() => {
-        fakeP = Math.min(85, fakeP + (85 - fakeP) * 0.04);
-        setProgress(Math.round(fakeP));
-      }, 800);
-
-      const response = await fetch('/api/vectorize', {
-        method: 'POST',
-        body: form,
-        signal: ctrl.signal,
-      });
-
+      const { svg, wasInverted } = await postVectorize(file, opts, opts.smoothingLevel, ctrl.signal);
       clearInterval(ticker);
-      setProgress(90);
-
-      if (!response.ok) {
-        const body = await response.json().catch(() => ({ error: 'Server error' }));
-        throw new Error(body.error ?? `Server returned ${response.status}`);
-      }
-
-      const wasInverted = response.headers.get('X-Was-Inverted') === 'true';
-      const svgString = await response.text();
       setProgress(100);
 
       const originalUrl = URL.createObjectURL(file);
       setResult({
-        svgString,
+        svgString: svg,
         originalFile: file,
         originalUrl,
-        svgSizeKb: Math.round(svgString.length / 1024),
+        svgSizeKb: Math.round(svg.length / 1024),
         originalSizeKb: Math.round(file.size / 1024),
         wasInverted,
+        smoothingLevel: opts.smoothingLevel,
+        savedOptions: opts,
       });
     } catch (e) {
       clearInterval(ticker);
@@ -88,6 +96,26 @@ export function useVectorizer() {
       setIsProcessing(false);
     }
   }, []);
+
+  /** Re-trace with a new smoothing level only — does not reset the result view */
+  const retrace = useCallback(async (smoothingLevel: number) => {
+    if (!result) return;
+    setIsRetracing(true);
+    try {
+      const { svg, wasInverted } = await postVectorize(result.originalFile, result.savedOptions, smoothingLevel);
+      setResult(prev => prev ? {
+        ...prev,
+        svgString: svg,
+        svgSizeKb: Math.round(svg.length / 1024),
+        wasInverted,
+        smoothingLevel,
+      } : null);
+    } catch {
+      // silently ignore retrace errors
+    } finally {
+      setIsRetracing(false);
+    }
+  }, [result]);
 
   const downloadSvg = useCallback((svgString: string, filename: string) => {
     const blob = new Blob([svgString], { type: 'image/svg+xml' });
@@ -109,5 +137,5 @@ export function useVectorizer() {
     setProgress(0);
   }, [result]);
 
-  return { isProcessing, progress, result, error, vectorize, downloadSvg, reset };
+  return { isProcessing, isRetracing, progress, result, error, vectorize, retrace, downloadSvg, reset };
 }
