@@ -21,3 +21,8 @@ timeoutMs = 20000
 
 [nix]
 channel = "stable-25_05"
+
+[userenv]
+
+[userenv.shared]
+VITE_GOOGLE_REVIEW_URL = "https://g.page/r/CR8PqPZVJG8lEAI/review"
