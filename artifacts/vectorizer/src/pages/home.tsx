@@ -469,8 +469,8 @@ export function Home() {
                   <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
                     <Upload className="w-8 h-8 text-primary" />
                   </div>
-                  <h3 className="text-xl font-semibold mb-2">Drag & drop your image here</h3>
-                  <p className="text-muted-foreground mb-6">or click to browse, or <kbd className="px-1.5 py-0.5 text-xs font-mono rounded bg-background border border-border">Ctrl+V</kbd> to paste</p>
+                  <h3 className="text-xl font-semibold mb-2 text-center">Drag & drop your image here</h3>
+                  <p className="text-muted-foreground mb-6 text-center">or click to browse, or <kbd className="px-1.5 py-0.5 text-xs font-mono rounded bg-background border border-border">Ctrl+V</kbd> to paste</p>
                   <div className="flex gap-2 text-xs text-muted-foreground font-mono">
                     <span className="px-2 py-1 bg-background rounded-md">PNG</span>
                     <span className="px-2 py-1 bg-background rounded-md">JPG</span>
