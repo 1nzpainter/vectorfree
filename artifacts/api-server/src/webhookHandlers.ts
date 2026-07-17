@@ -1,11 +1,24 @@
 import { getStripeSync } from './stripeClient';
 import { db } from '@workspace/db';
 import { users, pendingWebhookEvents } from '@workspace/db';
-import { eq, sql, lte } from 'drizzle-orm';
+import { and, eq, gt, lt, sql, lte } from 'drizzle-orm';
 import { logger } from './lib/logger';
 
 /** Stop retrying after this many failed replay attempts. */
 const MAX_REPLAY_ATTEMPTS = 10;
+
+/**
+ * How many days to retain exhausted rows (attempts > MAX_REPLAY_ATTEMPTS) before
+ * they are purged. Configurable via WEBHOOK_QUEUE_RETENTION_DAYS (default: 30).
+ */
+function getRetentionDays(): number {
+  const raw = process.env.WEBHOOK_QUEUE_RETENTION_DAYS;
+  if (raw) {
+    const parsed = parseInt(raw, 10);
+    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  }
+  return 30;
+}
 
 export class WebhookHandlers {
   /**
@@ -122,58 +135,119 @@ export class WebhookHandlers {
       return;
     }
 
-    if (rows.length === 0) return;
-    logger.info({ count: rows.length }, 'Replaying pending webhook events');
+    if (rows.length > 0) {
+      logger.info({ count: rows.length }, 'Replaying pending webhook events');
 
-    for (const row of rows) {
-      try {
-        let event: { type: string; data: { object: Record<string, unknown> } };
-        event = JSON.parse(row.payload);
+      for (const row of rows) {
+        try {
+          let event: { type: string; data: { object: Record<string, unknown> } };
+          event = JSON.parse(row.payload);
 
-        if (event.type === 'checkout.session.completed') {
-          const session = event.data.object as {
-            metadata?: { userId?: string; tokenCount?: string };
-          };
-          const userId = session.metadata?.userId;
-          const tokenCount = parseInt(session.metadata?.tokenCount ?? '0', 10);
+          if (event.type === 'checkout.session.completed') {
+            const session = event.data.object as {
+              metadata?: { userId?: string; tokenCount?: string };
+            };
+            const userId = session.metadata?.userId;
+            const tokenCount = parseInt(session.metadata?.tokenCount ?? '0', 10);
 
-          if (userId && tokenCount > 0) {
-            await WebhookHandlers._creditTokens(userId, tokenCount);
+            if (userId && tokenCount > 0) {
+              await WebhookHandlers._creditTokens(userId, tokenCount);
+            }
+          }
+
+          // Success — remove from queue
+          await db.delete(pendingWebhookEvents).where(eq(pendingWebhookEvents.id, row.id));
+          logger.info({ stripeEventId: row.stripeEventId }, 'Replayed and removed pending event');
+        } catch (err: unknown) {
+          const errMsg = err instanceof Error ? err.message : String(err);
+          const newAttempts = row.attempts + 1;
+
+          try {
+            await db
+              .update(pendingWebhookEvents)
+              .set({
+                attempts: newAttempts,
+                lastAttemptAt: new Date(),
+                lastError: errMsg.slice(0, 500),
+              })
+              .where(eq(pendingWebhookEvents.id, row.id));
+          } catch (_updateErr: unknown) {
+            // DB still down; will retry on next invocation
+          }
+
+          if (newAttempts >= MAX_REPLAY_ATTEMPTS) {
+            logger.error(
+              { stripeEventId: row.stripeEventId, attempts: newAttempts, CRITICAL: true },
+              'CRITICAL: pending webhook event exceeded max replay attempts — manual intervention required',
+            );
+          } else {
+            logger.warn(
+              { stripeEventId: row.stripeEventId, attempts: newAttempts, err },
+              'Replay attempt failed, will retry later',
+            );
           }
         }
-
-        // Success — remove from queue
-        await db.delete(pendingWebhookEvents).where(eq(pendingWebhookEvents.id, row.id));
-        logger.info({ stripeEventId: row.stripeEventId }, 'Replayed and removed pending event');
-      } catch (err: unknown) {
-        const errMsg = err instanceof Error ? err.message : String(err);
-        const newAttempts = row.attempts + 1;
-
-        try {
-          await db
-            .update(pendingWebhookEvents)
-            .set({
-              attempts: newAttempts,
-              lastAttemptAt: new Date(),
-              lastError: errMsg.slice(0, 500),
-            })
-            .where(eq(pendingWebhookEvents.id, row.id));
-        } catch (_updateErr: unknown) {
-          // DB still down; will retry on next invocation
-        }
-
-        if (newAttempts >= MAX_REPLAY_ATTEMPTS) {
-          logger.error(
-            { stripeEventId: row.stripeEventId, attempts: newAttempts, CRITICAL: true },
-            'CRITICAL: pending webhook event exceeded max replay attempts — manual intervention required',
-          );
-        } else {
-          logger.warn(
-            { stripeEventId: row.stripeEventId, attempts: newAttempts, err },
-            'Replay attempt failed, will retry later',
-          );
-        }
       }
+    }
+
+    // Always prune exhausted rows that have aged past the retention window —
+    // runs even when there are no replayable rows, so the table never grows
+    // indefinitely when only exhausted events remain.
+    await WebhookHandlers.pruneExhaustedWebhookEvents();
+  }
+
+  /**
+   * Prune exhausted rows (attempts > MAX_REPLAY_ATTEMPTS) that are older than
+   * WEBHOOK_QUEUE_RETENTION_DAYS. These rows can no longer be retried via Stripe's
+   * 72-hour window and only serve as audit records; pruning prevents unbounded growth.
+   */
+  static async pruneExhaustedWebhookEvents(): Promise<void> {
+    const retentionDays = getRetentionDays();
+    const cutoff = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000);
+
+    let staleRows: Array<{ id: number; stripeEventId: string; attempts: number; createdAt: Date }>;
+    try {
+      staleRows = await db
+        .select({
+          id: pendingWebhookEvents.id,
+          stripeEventId: pendingWebhookEvents.stripeEventId,
+          attempts: pendingWebhookEvents.attempts,
+          createdAt: pendingWebhookEvents.createdAt,
+        })
+        .from(pendingWebhookEvents)
+        .where(
+          and(
+            gt(pendingWebhookEvents.attempts, MAX_REPLAY_ATTEMPTS),
+            lt(pendingWebhookEvents.createdAt, cutoff),
+          ),
+        );
+    } catch (err: unknown) {
+      logger.warn({ err }, 'pruneExhaustedWebhookEvents: DB unavailable, skipping');
+      return;
+    }
+
+    if (staleRows.length === 0) return;
+
+    for (const row of staleRows) {
+      logger.warn(
+        {
+          stripeEventId: row.stripeEventId,
+          attempts: row.attempts,
+          createdAt: row.createdAt,
+          retentionDays,
+        },
+        'Purging exhausted webhook event — exceeded max attempts and retention window',
+      );
+    }
+
+    const ids = staleRows.map((r) => r.id);
+    try {
+      for (const id of ids) {
+        await db.delete(pendingWebhookEvents).where(eq(pendingWebhookEvents.id, id));
+      }
+      logger.info({ count: ids.length, retentionDays }, 'Pruned exhausted webhook events');
+    } catch (err: unknown) {
+      logger.warn({ err }, 'pruneExhaustedWebhookEvents: delete failed, will retry next run');
     }
   }
 
