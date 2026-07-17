@@ -12,13 +12,19 @@ export function SignInPage() {
         <span className="text-xl font-bold text-foreground tracking-tight">VectorFree</span>
       </Link>
       <div className="text-center max-w-xs">
-        <p className="text-foreground font-medium">Your first download is free.</p>
-        <p className="text-muted-foreground text-sm mt-1">Create a free account to download your SVG — no credit card required.</p>
+        <h1 className="text-xl font-semibold text-foreground">
+          Sign in or{' '}
+          <Link href={`${basePath}/sign-up`} className="text-primary hover:underline">
+            Sign up
+          </Link>
+        </h1>
+        <p className="text-muted-foreground text-sm mt-1">Your first download is free — no credit card required.</p>
       </div>
       <SignIn
         routing="path"
         path={`${basePath}/sign-in`}
         signUpUrl={`${basePath}/sign-up`}
+        appearance={{ elements: { header: { display: 'none' } } }}
       />
     </div>
   );
