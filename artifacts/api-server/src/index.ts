@@ -2,6 +2,23 @@ import { runMigrations } from "stripe-replit-sync";
 import { getStripeSync } from "./stripeClient";
 import app from "./app";
 import { logger } from "./lib/logger";
+import { pool } from "@workspace/db";
+
+async function runAppMigrations() {
+  const sql = `
+    CREATE TABLE IF NOT EXISTS pending_webhook_events (
+      id              SERIAL PRIMARY KEY,
+      stripe_event_id TEXT        NOT NULL UNIQUE,
+      payload         TEXT        NOT NULL,
+      attempts        INTEGER     NOT NULL DEFAULT 0,
+      last_attempt_at TIMESTAMPTZ,
+      last_error      TEXT,
+      created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `;
+  await pool.query(sql);
+  logger.info("App migrations applied — pending_webhook_events table ready");
+}
 
 async function initStripe() {
   const databaseUrl = process.env.DATABASE_URL;
@@ -11,6 +28,9 @@ async function initStripe() {
   }
 
   try {
+    logger.info("Running app schema migrations…");
+    await runAppMigrations();
+
     logger.info("Running Stripe schema migrations…");
     await runMigrations({ databaseUrl, logger: { info: logger.info.bind(logger), warn: logger.warn.bind(logger), error: logger.error.bind(logger) } });
     logger.info("Stripe schema ready");
