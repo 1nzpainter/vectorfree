@@ -588,7 +588,7 @@ export function Home() {
                       </div>
 
                       {/* Colors count */}
-                      <div className="space-y-4">
+                      <div className={`space-y-4 transition-opacity duration-200 ${options.palette === 'blackwhite' ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
                         <div className="flex justify-between items-center">
                           <Label>Max Colors: {options.colorCount}</Label>
                         </div>
@@ -598,8 +598,7 @@ export function Home() {
                           max={32} 
                           step={1}
                           onValueChange={([val]) => setOptions({...options, colorCount: val})}
-                          disabled={appState === 'processing' || options.palette === 'blackwhite'}
-                          className={options.palette === 'blackwhite' ? 'opacity-50' : ''}
+                          disabled={appState === 'processing'}
                         />
                       </div>
 
