@@ -27,6 +27,7 @@ import {
 import { useAuth, UserButton } from '@clerk/react';
 import { useLocation, Link } from 'wouter';
 import { useTokens } from '@/hooks/use-tokens';
+import { LogoTracer } from '@/components/logo-tracer';
 import {
   Dialog,
   DialogContent,
@@ -390,7 +391,7 @@ export function Home() {
       <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/90 backdrop-blur-sm">
         <div className="flex h-14 items-center justify-between px-4 md:px-8 max-w-5xl mx-auto w-full">
           <div className="flex items-center gap-2.5">
-            <img src="/logo.svg" alt="" className="w-7 h-7" />
+            <LogoTracer className="w-7 h-7" alt="" />
             <span className="font-semibold text-foreground">VectorFree</span>
           </div>
           <div className="flex items-center gap-3">
