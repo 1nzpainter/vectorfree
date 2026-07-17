@@ -332,7 +332,7 @@ export function Home() {
     e.currentTarget.removeAttribute('data-panning');
   }, []);
 
-  const siteUrl = (import.meta.env.VITE_SITE_URL as string | undefined) ?? 'https://www.vectorizerapp.com';
+  const siteUrl = (import.meta.env.VITE_SITE_URL as string | undefined) ?? 'https://vector.free';
   const homeSeoJsonLd = [
     {
       '@context': 'https://schema.org',

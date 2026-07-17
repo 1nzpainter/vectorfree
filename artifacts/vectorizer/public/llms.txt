@@ -1,0 +1,42 @@
+# VectorFree
+
+> Free online tool to convert PNG, JPG, GIF, and WEBP images to clean scalable SVG vectors. No software download required.
+
+## What VectorFree does
+
+VectorFree converts raster images (PNG, JPG, GIF, WEBP) to SVG vector format using auto-tracing. Upload an image, get a clean SVG back in seconds. Works entirely in the browser — no install needed.
+
+## Key features
+
+- Convert any raster image to SVG online for free
+- Supports PNG, JPG, GIF, and WEBP input formats
+- Download SVG output files
+- No software installation required
+- Token-based system: new accounts receive free tokens on sign-up
+- Additional token packs available for purchase
+
+## Pricing
+
+- Previewing and vectorizing is free
+- Downloading the SVG requires one token
+- New accounts receive one free token
+- 5-token pack: $4.00
+- 12-token pack: $8.00
+
+## Blog articles
+
+- How to Convert PNG to SVG: https://vector.free/blog/how-to-convert-png-to-svg
+- What Is Image Vectorization: https://vector.free/blog/what-is-image-vectorization
+- SVG vs PNG for Logos: https://vector.free/blog/svg-vs-png-for-logos
+- How to Vectorize a Logo: https://vector.free/blog/how-to-vectorize-a-logo
+- Best Free Online Vectorizer: https://vector.free/blog/best-free-online-vectorizer
+- Why SVG Is Smaller Than PNG: https://vector.free/blog/why-svg-is-smaller-than-png
+- How to Make SVG From a Photo: https://vector.free/blog/how-to-make-svg-from-photo
+- SVG File Formats Explained: https://vector.free/blog/svg-file-formats-explained
+- Use SVG in Canva and Figma: https://vector.free/blog/use-svg-in-canva-figma
+- Color vs Black & White Vectorization: https://vector.free/blog/color-vs-blackwhite-vectorization
+
+## Links
+
+- Homepage: https://vector.free
+- Blog: https://vector.free/blog

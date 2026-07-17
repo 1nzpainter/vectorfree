@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { getArticleBySlug, getRelatedArticles } from '@/data/articles';
 import { Seo } from '@/components/seo';
 
-const SITE_URL = (import.meta.env.VITE_SITE_URL as string | undefined) ?? 'https://www.vectorizerapp.com';
+const SITE_URL = (import.meta.env.VITE_SITE_URL as string | undefined) ?? 'https://vector.free';
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
 
 export function BlogArticlePage() {

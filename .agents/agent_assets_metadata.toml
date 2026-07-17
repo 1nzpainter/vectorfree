@@ -6,3 +6,9 @@ id = "344P7cvF1qJlxaZ66lfPa"
 uri = "file://attached_assets/logo_white_600.jpg"
 type = "image"
 title = "VectorFree logo — orange on white, 600×600px"
+
+[[outputs]]
+id = "iqKLDZ-MjDSUWV0YQDfDN"
+uri = "file://artifacts/vectorizer/public/og-image.png"
+type = "image"
+title = "OG image — 1200×630px"

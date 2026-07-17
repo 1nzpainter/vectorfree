@@ -1,71 +1,71 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://www.vectorizerapp.com/</loc>
+    <loc>https://vector.free/</loc>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://www.vectorizerapp.com/blog</loc>
+    <loc>https://vector.free/blog</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://www.vectorizerapp.com/blog/how-to-convert-png-to-svg</loc>
+    <loc>https://vector.free/blog/how-to-convert-png-to-svg</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
     <lastmod>2025-03-15</lastmod>
   </url>
   <url>
-    <loc>https://www.vectorizerapp.com/blog/what-is-image-vectorization</loc>
+    <loc>https://vector.free/blog/what-is-image-vectorization</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
     <lastmod>2025-03-20</lastmod>
   </url>
   <url>
-    <loc>https://www.vectorizerapp.com/blog/svg-vs-png-for-logos</loc>
+    <loc>https://vector.free/blog/svg-vs-png-for-logos</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
     <lastmod>2025-03-25</lastmod>
   </url>
   <url>
-    <loc>https://www.vectorizerapp.com/blog/how-to-vectorize-a-logo</loc>
+    <loc>https://vector.free/blog/how-to-vectorize-a-logo</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
     <lastmod>2025-04-01</lastmod>
   </url>
   <url>
-    <loc>https://www.vectorizerapp.com/blog/best-free-online-vectorizer</loc>
+    <loc>https://vector.free/blog/best-free-online-vectorizer</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
     <lastmod>2025-04-08</lastmod>
   </url>
   <url>
-    <loc>https://www.vectorizerapp.com/blog/why-svg-is-smaller-than-png</loc>
+    <loc>https://vector.free/blog/why-svg-is-smaller-than-png</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
     <lastmod>2025-04-15</lastmod>
   </url>
   <url>
-    <loc>https://www.vectorizerapp.com/blog/how-to-make-svg-from-photo</loc>
+    <loc>https://vector.free/blog/how-to-make-svg-from-photo</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
     <lastmod>2025-04-22</lastmod>
   </url>
   <url>
-    <loc>https://www.vectorizerapp.com/blog/svg-file-formats-explained</loc>
+    <loc>https://vector.free/blog/svg-file-formats-explained</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
     <lastmod>2025-04-29</lastmod>
   </url>
   <url>
-    <loc>https://www.vectorizerapp.com/blog/use-svg-in-canva-figma</loc>
+    <loc>https://vector.free/blog/use-svg-in-canva-figma</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
     <lastmod>2025-05-06</lastmod>
   </url>
   <url>
-    <loc>https://www.vectorizerapp.com/blog/color-vs-blackwhite-vectorization</loc>
+    <loc>https://vector.free/blog/color-vs-blackwhite-vectorization</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
     <lastmod>2025-05-13</lastmod>
