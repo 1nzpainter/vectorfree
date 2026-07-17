@@ -193,18 +193,6 @@ router.post("/vectorize", upload.single("image"), async (req, res) => {
   try {
     if (!req.file) { res.status(400).json({ error: "No image provided" }); return; }
 
-    // Auth guard — anonymous users can't run the CPU-intensive vectorizer
-    const { userId } = getAuth(req);
-    if (!userId) { res.status(401).json({ error: "Sign in to vectorize images" }); return; }
-
-    // Token guard — must have at least 1 token to generate a preview
-    let [user] = await db.select().from(users).where(eq(users.clerkUserId, userId));
-    if (!user) {
-      [user] = await db.insert(users).values({ clerkUserId: userId }).returning();
-    }
-    if (user.tokenBalance <= 0) {
-      res.status(402).json({ error: "No tokens remaining", requiresPurchase: true }); return;
-    }
 
     const palette  = (req.body.palette  as Palette) ?? "color";
     const detail   = (req.body.detail   as Detail)  ?? "high";
