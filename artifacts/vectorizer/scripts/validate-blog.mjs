@@ -89,6 +89,20 @@ if (!sitemapXml) {
       );
     }
   }
+
+  // Verify there are no extra <loc> entries for slugs not in articles.ts
+  // (guards against ghost URLs from deleted articles surviving in the sitemap)
+  const knownSlugs = new Set(articles.map((a) => a.slug));
+  const sitemapBlogSlugs = [
+    ...sitemapXml.matchAll(/<loc>[^<]*\/blog\/([^/<\s]+)\/?<\/loc>/g),
+  ].map((m) => m[1]);
+  for (const slug of sitemapBlogSlugs) {
+    if (!knownSlugs.has(slug)) {
+      failures.push(
+        `GHOST ENTRY  sitemap.xml contains <loc> for /blog/${slug} but no matching article exists in articles.ts`,
+      );
+    }
+  }
 }
 
 // Check blog index
