@@ -18,8 +18,15 @@ async function initStripe() {
     const stripeSync = await getStripeSync();
 
     const webhookBaseUrl = `https://${process.env.REPLIT_DOMAINS?.split(",")[0]}`;
-    await stripeSync.findOrCreateManagedWebhook(`${webhookBaseUrl}/api/stripe/webhook`);
-    logger.info("Stripe webhook configured");
+    const webhookUrl = `${webhookBaseUrl}/api/stripe/webhook`;
+    await stripeSync.findOrCreateManagedWebhook(webhookUrl);
+
+    // After findOrCreateManagedWebhook the secret may have been updated in the
+    // connector. Re-read credentials so the log reflects the live value.
+    const { getStripeCredentials } = await import("./stripeClient.js");
+    const { webhookSecret } = await getStripeCredentials();
+    const secretStatus = webhookSecret ? "<present>" : "<missing — webhook signature checks WILL fail>";
+    logger.info({ webhookUrl, STRIPE_WEBHOOK_SECRET: secretStatus }, "Stripe webhook configured");
 
     // Backfill runs in background — don't block server startup
     stripeSync.syncBackfill()
