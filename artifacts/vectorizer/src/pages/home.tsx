@@ -380,7 +380,6 @@ export function Home() {
         canonical={siteUrl}
         jsonLd={homeSeoJsonLd}
       />
-
       {/* ── Sticky top bar ─────────────────────────────────────────────── */}
       <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/90 backdrop-blur-sm">
         <div className="flex h-14 items-center justify-between px-4 md:px-8 max-w-5xl mx-auto w-full">
@@ -416,7 +415,6 @@ export function Home() {
           </div>
         </div>
       </header>
-
       {waitingForPayment !== null && !paymentSuccess && (
         <div className="w-full bg-primary/10 border-b border-primary/20 text-primary text-sm text-center py-2.5 px-4">
           ⏳ Payment received — confirming token credit…
@@ -427,7 +425,6 @@ export function Home() {
           ✅ Tokens confirmed — your balance has been updated.
         </div>
       )}
-
       <div className="flex-1 flex flex-col items-center justify-center p-4 md:p-8">
         <div className="w-full max-w-5xl mx-auto flex flex-col items-center">
 
@@ -436,7 +433,7 @@ export function Home() {
             layout
             className="mb-8 text-center"
           >
-            <h1 className="mt-2 text-muted-foreground">
+            <h1 className="mt-2 text-[25px] text-[#ff8d01]">
               Convert raster images to clean SVG vectors
             </h1>
           </motion.div>
@@ -861,154 +858,150 @@ export function Home() {
         </main>
       </div>
     </div>{/* /flex-1 center */}
-
-    {/* ── Google review banner ───────────────────────────────────────── */}
-    {showReviewBanner && (
-      <div className="fixed bottom-4 inset-x-4 md:inset-x-auto md:right-4 md:left-auto md:w-[22rem] z-50 bg-card border border-border shadow-2xl rounded-xl p-4 space-y-3 animate-in slide-in-from-bottom-4 fade-in duration-300">
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex items-center gap-2 font-semibold text-sm">
-            <Star className="w-4 h-4 text-primary fill-primary" />
-            Enjoying VectorFree?
-          </div>
-          <button
-            className="text-muted-foreground hover:text-foreground transition-colors text-lg leading-none"
-            onClick={() => setShowReviewBanner(false)}
-            aria-label="Dismiss"
-          >
-            ×
-          </button>
-        </div>
-        {!reviewClaimUsed ? (
-          <>
-            <p className="text-sm text-muted-foreground">
-              Leave us a Google review and earn{' '}
-              <strong className="text-foreground">3 free tokens</strong>.
-            </p>
-            <Button
-              size="sm"
-              className="w-full gap-1.5"
-              onClick={async () => {
-                const url = import.meta.env.VITE_GOOGLE_REVIEW_URL as string | undefined;
-                if (url) window.open(url, '_blank', 'noopener');
-                await claimReview();
-                setShowReviewBanner(false);
-              }}
+      {/* ── Google review banner ───────────────────────────────────────── */}
+      {showReviewBanner && (
+        <div className="fixed bottom-4 inset-x-4 md:inset-x-auto md:right-4 md:left-auto md:w-[22rem] z-50 bg-card border border-border shadow-2xl rounded-xl p-4 space-y-3 animate-in slide-in-from-bottom-4 fade-in duration-300">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2 font-semibold text-sm">
+              <Star className="w-4 h-4 text-primary fill-primary" />
+              Enjoying VectorFree?
+            </div>
+            <button
+              className="text-muted-foreground hover:text-foreground transition-colors text-lg leading-none"
+              onClick={() => setShowReviewBanner(false)}
+              aria-label="Dismiss"
             >
-              <ExternalLink className="w-3.5 h-3.5" />
-              Leave a review &amp; claim tokens
-            </Button>
-          </>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            Thanks for your support! Keep creating amazing vectors. ✨
-          </p>
-        )}
-      </div>
-    )}
-
-    {/* ── Token shop dialog ──────────────────────────────────────────── */}
-    <Dialog open={showTokenShop} onOpenChange={setShowTokenShop}>
-      <DialogContent className="max-w-sm">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Coins className="w-5 h-5 text-primary" />
-            Get More Tokens
-          </DialogTitle>
-          <DialogDescription>
-            Each SVG download costs 1 token. You currently have{' '}
-            <strong className="text-foreground">{tokenBalance ?? 0}</strong>{' '}
-            {tokenBalance === 1 ? 'token' : 'tokens'}.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-3 pt-2">
-          {/* Small pack */}
-          <button
-            className="w-full flex items-center justify-between p-4 rounded-lg border border-border hover:border-primary/50 hover:bg-primary/5 transition-colors text-left disabled:opacity-50 disabled:cursor-not-allowed"
-            onClick={() => handleCheckout('small')}
-            disabled={!!isCheckingOut}
-          >
-            <div>
-              <p className="font-semibold text-sm">5 Tokens</p>
-              <p className="text-xs text-muted-foreground mt-0.5">5 image downloads</p>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="text-right">
-                <p className="font-bold text-primary text-lg leading-none">$4</p>
-                <p className="text-[11px] text-muted-foreground mt-0.5">$0.80 / token</p>
-              </div>
-              {isCheckingOut === 'small' && (
-                <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
-              )}
-            </div>
-          </button>
-
-          {/* Large pack */}
-          <button
-            className="w-full flex items-center justify-between p-4 rounded-lg border-2 border-primary/40 bg-primary/5 hover:border-primary/70 hover:bg-primary/10 transition-colors text-left relative disabled:opacity-50 disabled:cursor-not-allowed"
-            onClick={() => handleCheckout('large')}
-            disabled={!!isCheckingOut}
-          >
-            <span className="absolute -top-2.5 right-3 text-[11px] bg-primary text-primary-foreground font-semibold px-2 py-0.5 rounded-full">
-              Best value
-            </span>
-            <div>
-              <p className="font-semibold text-sm">12 Tokens</p>
-              <p className="text-xs text-muted-foreground mt-0.5">12 image downloads</p>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="text-right">
-                <p className="font-bold text-primary text-lg leading-none">$8</p>
-                <p className="text-[11px] text-muted-foreground mt-0.5">$0.67 / token</p>
-              </div>
-              {isCheckingOut === 'large' && (
-                <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
-              )}
-            </div>
-          </button>
-
-          <p className="text-xs text-muted-foreground text-center pt-1">
-            Secured by Stripe · No subscription · Pay as you go
-          </p>
+              ×
+            </button>
+          </div>
+          {!reviewClaimUsed ? (
+            <>
+              <p className="text-sm text-muted-foreground">
+                Leave us a Google review and earn{' '}
+                <strong className="text-foreground">3 free tokens</strong>.
+              </p>
+              <Button
+                size="sm"
+                className="w-full gap-1.5"
+                onClick={async () => {
+                  const url = import.meta.env.VITE_GOOGLE_REVIEW_URL as string | undefined;
+                  if (url) window.open(url, '_blank', 'noopener');
+                  await claimReview();
+                  setShowReviewBanner(false);
+                }}
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                Leave a review &amp; claim tokens
+              </Button>
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Thanks for your support! Keep creating amazing vectors. ✨
+            </p>
+          )}
         </div>
-      </DialogContent>
-    </Dialog>
+      )}
+      {/* ── Token shop dialog ──────────────────────────────────────────── */}
+      <Dialog open={showTokenShop} onOpenChange={setShowTokenShop}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Coins className="w-5 h-5 text-primary" />
+              Get More Tokens
+            </DialogTitle>
+            <DialogDescription>
+              Each SVG download costs 1 token. You currently have{' '}
+              <strong className="text-foreground">{tokenBalance ?? 0}</strong>{' '}
+              {tokenBalance === 1 ? 'token' : 'tokens'}.
+            </DialogDescription>
+          </DialogHeader>
 
-    {/* ── Blog / Learn more footer ───────────────────────────────────── */}
-    <footer className="w-full border-t border-border/40 mt-8 py-10 bg-background/50">
-      <div className="max-w-5xl mx-auto px-4 md:px-8">
-        <div className="flex flex-col md:flex-row md:items-start gap-8">
-          <div className="flex-1">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">Learn</p>
-            <ul className="space-y-2 text-sm">
-              <li><Link href="/blog/how-to-convert-png-to-svg" className="text-muted-foreground hover:text-foreground transition-colors">How to convert PNG to SVG</Link></li>
-              <li><Link href="/blog/svg-vs-png-for-logos" className="text-muted-foreground hover:text-foreground transition-colors">SVG vs PNG for logos</Link></li>
-              <li><Link href="/blog/how-to-vectorize-a-logo" className="text-muted-foreground hover:text-foreground transition-colors">How to vectorize a logo</Link></li>
-              <li><Link href="/blog" className="text-primary hover:text-primary/80 transition-colors font-medium">View all guides →</Link></li>
-            </ul>
-          </div>
-          <div className="flex-1">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">Resources</p>
-            <ul className="space-y-2 text-sm">
-              <li><Link href="/blog/what-is-image-vectorization" className="text-muted-foreground hover:text-foreground transition-colors">What is image vectorization?</Link></li>
-              <li><Link href="/blog/color-vs-blackwhite-vectorization" className="text-muted-foreground hover:text-foreground transition-colors">Color vs B&W vectorization</Link></li>
-              <li><Link href="/blog/use-svg-in-canva-figma" className="text-muted-foreground hover:text-foreground transition-colors">Use SVG in Canva & Figma</Link></li>
-            </ul>
-          </div>
-          <div className="flex-1">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">About</p>
-            <p className="text-sm text-muted-foreground leading-relaxed">
-              Free browser-based image vectorizer. Convert raster images to clean SVG vectors using open-source path-tracing technology.
+          <div className="space-y-3 pt-2">
+            {/* Small pack */}
+            <button
+              className="w-full flex items-center justify-between p-4 rounded-lg border border-border hover:border-primary/50 hover:bg-primary/5 transition-colors text-left disabled:opacity-50 disabled:cursor-not-allowed"
+              onClick={() => handleCheckout('small')}
+              disabled={!!isCheckingOut}
+            >
+              <div>
+                <p className="font-semibold text-sm">5 Tokens</p>
+                <p className="text-xs text-muted-foreground mt-0.5">5 image downloads</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="text-right">
+                  <p className="font-bold text-primary text-lg leading-none">$4</p>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">$0.80 / token</p>
+                </div>
+                {isCheckingOut === 'small' && (
+                  <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
+                )}
+              </div>
+            </button>
+
+            {/* Large pack */}
+            <button
+              className="w-full flex items-center justify-between p-4 rounded-lg border-2 border-primary/40 bg-primary/5 hover:border-primary/70 hover:bg-primary/10 transition-colors text-left relative disabled:opacity-50 disabled:cursor-not-allowed"
+              onClick={() => handleCheckout('large')}
+              disabled={!!isCheckingOut}
+            >
+              <span className="absolute -top-2.5 right-3 text-[11px] bg-primary text-primary-foreground font-semibold px-2 py-0.5 rounded-full">
+                Best value
+              </span>
+              <div>
+                <p className="font-semibold text-sm">12 Tokens</p>
+                <p className="text-xs text-muted-foreground mt-0.5">12 image downloads</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="text-right">
+                  <p className="font-bold text-primary text-lg leading-none">$8</p>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">$0.67 / token</p>
+                </div>
+                {isCheckingOut === 'large' && (
+                  <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
+                )}
+              </div>
+            </button>
+
+            <p className="text-xs text-muted-foreground text-center pt-1">
+              Secured by Stripe · No subscription · Pay as you go
             </p>
           </div>
+        </DialogContent>
+      </Dialog>
+      {/* ── Blog / Learn more footer ───────────────────────────────────── */}
+      <footer className="w-full border-t border-border/40 mt-8 py-10 bg-background/50">
+        <div className="max-w-5xl mx-auto px-4 md:px-8">
+          <div className="flex flex-col md:flex-row md:items-start gap-8">
+            <div className="flex-1">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">Learn</p>
+              <ul className="space-y-2 text-sm">
+                <li><Link href="/blog/how-to-convert-png-to-svg" className="text-muted-foreground hover:text-foreground transition-colors">How to convert PNG to SVG</Link></li>
+                <li><Link href="/blog/svg-vs-png-for-logos" className="text-muted-foreground hover:text-foreground transition-colors">SVG vs PNG for logos</Link></li>
+                <li><Link href="/blog/how-to-vectorize-a-logo" className="text-muted-foreground hover:text-foreground transition-colors">How to vectorize a logo</Link></li>
+                <li><Link href="/blog" className="text-primary hover:text-primary/80 transition-colors font-medium">View all guides →</Link></li>
+              </ul>
+            </div>
+            <div className="flex-1">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">Resources</p>
+              <ul className="space-y-2 text-sm">
+                <li><Link href="/blog/what-is-image-vectorization" className="text-muted-foreground hover:text-foreground transition-colors">What is image vectorization?</Link></li>
+                <li><Link href="/blog/color-vs-blackwhite-vectorization" className="text-muted-foreground hover:text-foreground transition-colors">Color vs B&W vectorization</Link></li>
+                <li><Link href="/blog/use-svg-in-canva-figma" className="text-muted-foreground hover:text-foreground transition-colors">Use SVG in Canva & Figma</Link></li>
+              </ul>
+            </div>
+            <div className="flex-1">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">About</p>
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                Free browser-based image vectorizer. Convert raster images to clean SVG vectors using open-source path-tracing technology.
+              </p>
+            </div>
+          </div>
+          <div className="mt-8 pt-6 border-t border-border/40 text-xs text-muted-foreground/60 flex flex-col sm:flex-row items-center justify-between gap-2">
+            <span>© {new Date().getFullYear()} Vectorizer. Free online image to SVG converter.</span>
+            <span>Powered by Potrace · No data stored · SVGs downloaded instantly</span>
+          </div>
         </div>
-        <div className="mt-8 pt-6 border-t border-border/40 text-xs text-muted-foreground/60 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>© {new Date().getFullYear()} Vectorizer. Free online image to SVG converter.</span>
-          <span>Powered by Potrace · No data stored · SVGs downloaded instantly</span>
-        </div>
-      </div>
-    </footer>
-
-  </div>
+      </footer>
+    </div>
   );
 }
