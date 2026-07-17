@@ -119,13 +119,13 @@ async function traceColor(img: Jimp, detail: Detail, smoothingLevel: number, col
     const g = (color >> 8) & 0xff;
     const b = color & 0xff;
 
-    // Build white-on-black mask for this colour
-    const mask = new Jimp(w, h, 0x000000ff);
+    // Build black-on-white mask for this colour (potrace traces dark pixels)
+    const mask = new Jimp(w, h, 0xffffffff);
     posterized.scan(0, 0, w, h, (x, y, idx) => {
       const { data } = posterized.bitmap;
       const key = (data[idx] << 16) | (data[idx + 1] << 8) | data[idx + 2];
       if (key === color && data[idx + 3] >= 16) {
-        mask.setPixelColor(0xffffffff, x, y);
+        mask.setPixelColor(0x000000ff, x, y);
       }
     });
 
@@ -162,7 +162,9 @@ router.post("/vectorize", upload.single("image"), async (req, res) => {
 
     // Potrace traces dark regions — invert dark-background images so light
     // strokes/subjects become the foreground that gets traced.
-    const dark = isDarkImage(img);
+    // Skip for colour mode: inversion corrupts hues and colour masks handle
+    // polarity correctly on their own.
+    const dark = palette !== "color" && isDarkImage(img);
     if (dark) img.invert();
 
     // Pre-blur converts hard pixel-staircase edges into soft gradients so
