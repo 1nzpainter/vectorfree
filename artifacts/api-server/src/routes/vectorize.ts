@@ -140,8 +140,10 @@ async function traceColor(img: Jimp, detail: Detail, smoothingLevel: number, col
           err ? rej(err) : res(s)
         )
       );
+      // stroke matching the fill, painted behind it (paint-order), closes the
+      // hairline gaps that appear between adjacent potrace regions.
       return extractPaths(svg)
-        ? `<g fill="${hexColor(r, g, b)}">${extractPaths(svg)}</g>`
+        ? `<g fill="${hexColor(r, g, b)}" stroke="${hexColor(r, g, b)}" stroke-width="1.5" paint-order="stroke fill">${extractPaths(svg)}</g>`
         : "";
     }));
     layerResults.push(...batchResults);
@@ -180,7 +182,10 @@ router.post("/vectorize", upload.single("image"), async (req, res) => {
 
     // Pre-blur converts hard pixel-staircase edges into soft gradients so
     // Potrace fits long smooth Bézier arcs rather than tracing every pixel corner.
-    applyPreBlur(img, smoothingLevel);
+    // Skip for colour mode: blur softens colour boundaries before posterization,
+    // making the output look muddy. Smoothing in colour mode is handled by
+    // opttolerance/alphamax in the potrace options instead.
+    if (palette !== "color") applyPreBlur(img, smoothingLevel);
 
     let svg: string;
 
