@@ -1,6 +1,7 @@
 import Stripe from 'stripe';
 
 export async function getStripeCredentials(): Promise<{ secretKey: string; webhookSecret?: string }> {
+  // 1. Try Replit connectors proxy
   const hostname = process.env.REPLIT_CONNECTORS_HOSTNAME;
   const xReplitToken = process.env.REPL_IDENTITY
     ? "repl " + process.env.REPL_IDENTITY
@@ -8,25 +9,34 @@ export async function getStripeCredentials(): Promise<{ secretKey: string; webho
       ? "depl " + process.env.WEB_REPL_RENEWAL
       : null;
 
-  if (!hostname || !xReplitToken) {
-    throw new Error('Missing Replit environment variables. Ensure the Stripe integration is connected.');
+  if (hostname && xReplitToken) {
+    try {
+      const resp = await fetch(
+        `https://${hostname}/api/v2/connection?include_secrets=true&connector_names=stripe`,
+        {
+          headers: { Accept: "application/json", X_REPLIT_TOKEN: xReplitToken },
+          signal: AbortSignal.timeout(10_000),
+        }
+      );
+      if (resp.ok) {
+        const data = await resp.json();
+        const settings = data.items?.[0]?.settings;
+        if (settings?.secret_key) {
+          return { secretKey: settings.secret_key, webhookSecret: settings.webhook_secret };
+        }
+      }
+    } catch {
+      // fall through to env-var fallback
+    }
   }
 
-  const resp = await fetch(
-    `https://${hostname}/api/v2/connection?include_secrets=true&connector_names=stripe`,
-    {
-      headers: { Accept: "application/json", X_REPLIT_TOKEN: xReplitToken },
-      signal: AbortSignal.timeout(10_000),
-    }
-  );
+  // 2. Fall back to directly-set secret
+  const secretKey = process.env.STRIPE_SECRET_KEY;
+  if (secretKey) {
+    return { secretKey, webhookSecret: process.env.STRIPE_WEBHOOK_SECRET };
+  }
 
-  if (!resp.ok) throw new Error(`Failed to fetch Stripe credentials: ${resp.status}`);
-
-  const data = await resp.json();
-  const settings = data.items?.[0]?.settings;
-  if (!settings?.secret_key) throw new Error('Stripe integration not connected or missing secret key.');
-
-  return { secretKey: settings.secret_key, webhookSecret: settings.webhook_secret };
+  throw new Error('Stripe credentials not found. Set STRIPE_SECRET_KEY as a Secret or reconnect the Stripe integration.');
 }
 
 export async function getUncachableStripeClient(): Promise<Stripe> {
