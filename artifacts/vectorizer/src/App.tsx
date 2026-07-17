@@ -65,6 +65,9 @@ function ClerkProviderWithLocation({ children }: { children: React.ReactNode }) 
           : undefined
       }
       appearance={clerkAppearance}
+      localization={{
+        signIn: { start: { title: 'Sign in or Sign up', subtitle: '' } },
+      }}
     >
       {children}
     </ClerkProvider>
