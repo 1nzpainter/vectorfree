@@ -566,7 +566,6 @@ export function Home() {
                         >
                           <ToggleGroupItem value="color" className="flex-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">Color</ToggleGroupItem>
                           <ToggleGroupItem value="grayscale" className="flex-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">Grayscale</ToggleGroupItem>
-                          <ToggleGroupItem value="posterized" className="flex-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">Posterized</ToggleGroupItem>
                           <ToggleGroupItem value="blackwhite" className="flex-1 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">B&W</ToggleGroupItem>
                         </ToggleGroup>
                       </div>

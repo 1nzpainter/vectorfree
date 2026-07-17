@@ -10,7 +10,7 @@ import { eq } from "drizzle-orm";
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
 
-type Palette = "color" | "grayscale" | "blackwhite" | "posterized";
+type Palette = "color" | "grayscale" | "blackwhite";
 type Detail  = "low" | "medium" | "high" | "ultra";
 
 const DETAIL_OPTS: Record<Detail, { turdsize: number; alphamax: number; opttolerance: number }> = {
@@ -250,8 +250,6 @@ router.post("/vectorize", upload.single("image"), async (req, res) => {
       svg = await traceBlackWhite(buf, detail, smoothingLevel);
     } else if (palette === "grayscale") {
       svg = await traceGrayscale(img, detail, smoothingLevel, Math.min(colorCount, 5));
-    } else if (palette === "posterized") {
-      svg = await traceGrayscale(img, detail, smoothingLevel, Math.min(colorCount, 4));
     } else {
       svg = await traceColor(img, detail, smoothingLevel, colorCount);
     }

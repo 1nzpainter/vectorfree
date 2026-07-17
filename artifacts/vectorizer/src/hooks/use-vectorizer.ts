@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef } from 'react';
 
-export type ColorPalette = 'color' | 'grayscale' | 'blackwhite' | 'posterized';
+export type ColorPalette = 'color' | 'grayscale' | 'blackwhite';
 export type DetailLevel = 'low' | 'medium' | 'high' | 'ultra';
 
 export interface VectorizerOptions {
