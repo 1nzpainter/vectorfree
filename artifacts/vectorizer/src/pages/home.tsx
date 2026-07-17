@@ -1,5 +1,6 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { Seo } from '@/components/seo';
 import { 
   Upload, 
   Settings2, 
@@ -24,7 +25,7 @@ import {
   ShoppingCart,
 } from 'lucide-react';
 import { useAuth, UserButton } from '@clerk/react';
-import { useLocation } from 'wouter';
+import { useLocation, Link } from 'wouter';
 import { useTokens } from '@/hooks/use-tokens';
 import {
   Dialog,
@@ -331,8 +332,54 @@ export function Home() {
     e.currentTarget.removeAttribute('data-panning');
   }, []);
 
+  const siteUrl = (import.meta.env.VITE_SITE_URL as string | undefined) ?? 'https://www.vectorizerapp.com';
+  const homeSeoJsonLd = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'SoftwareApplication',
+      name: 'Vectorizer',
+      applicationCategory: 'GraphicsApplication',
+      operatingSystem: 'Web',
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+      url: siteUrl,
+      description: 'Free online tool to convert PNG, JPG, GIF, and WEBP images to clean scalable SVG vectors. No software download required.',
+      featureList: ['PNG to SVG conversion', 'Color vectorization', 'Black & white tracing', 'Adjustable detail level', 'Path smoothing'],
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: [
+        {
+          '@type': 'Question',
+          name: 'How do I convert a PNG to SVG?',
+          acceptedAnswer: { '@type': 'Answer', text: 'Upload your PNG on this page, choose your color mode and detail level, click "Vectorize Image", and download the resulting SVG file. The whole process takes under 10 seconds.' },
+        },
+        {
+          '@type': 'Question',
+          name: 'Is this image vectorizer free?',
+          acceptedAnswer: { '@type': 'Answer', text: 'Yes. Vectorizing and previewing is free. Downloading the SVG file requires a free account and uses one token. New accounts receive one free token on sign-up.' },
+        },
+        {
+          '@type': 'Question',
+          name: 'What image formats can I convert to SVG?',
+          acceptedAnswer: { '@type': 'Answer', text: 'You can upload PNG, JPG, GIF, and WEBP images. PNG and high-contrast images generally produce the best vectorization results.' },
+        },
+        {
+          '@type': 'Question',
+          name: 'What is the difference between SVG and PNG?',
+          acceptedAnswer: { '@type': 'Answer', text: 'PNG stores a fixed grid of pixels and becomes blurry when scaled up. SVG stores shapes as mathematical paths and scales to any size without losing quality — ideal for logos, icons, and illustrations.' },
+        },
+      ],
+    },
+  ];
+
   return (
     <div className="min-h-[100dvh] flex flex-col">
+      <Seo
+        description="Convert PNG, JPG, GIF, and WEBP images to clean scalable SVG vectors free online. No software needed — upload, trace, and download in seconds."
+        canonical={siteUrl}
+        jsonLd={homeSeoJsonLd}
+      />
 
       {/* ── Sticky top bar ─────────────────────────────────────────────── */}
       <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/90 backdrop-blur-sm">
@@ -930,6 +977,41 @@ export function Home() {
         </div>
       </DialogContent>
     </Dialog>
+
+    {/* ── Blog / Learn more footer ───────────────────────────────────── */}
+    <footer className="w-full border-t border-border/40 mt-8 py-10 bg-background/50">
+      <div className="max-w-5xl mx-auto px-4 md:px-8">
+        <div className="flex flex-col md:flex-row md:items-start gap-8">
+          <div className="flex-1">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">Learn</p>
+            <ul className="space-y-2 text-sm">
+              <li><Link href="/blog/how-to-convert-png-to-svg" className="text-muted-foreground hover:text-foreground transition-colors">How to convert PNG to SVG</Link></li>
+              <li><Link href="/blog/svg-vs-png-for-logos" className="text-muted-foreground hover:text-foreground transition-colors">SVG vs PNG for logos</Link></li>
+              <li><Link href="/blog/how-to-vectorize-a-logo" className="text-muted-foreground hover:text-foreground transition-colors">How to vectorize a logo</Link></li>
+              <li><Link href="/blog" className="text-primary hover:text-primary/80 transition-colors font-medium">View all guides →</Link></li>
+            </ul>
+          </div>
+          <div className="flex-1">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">Resources</p>
+            <ul className="space-y-2 text-sm">
+              <li><Link href="/blog/what-is-image-vectorization" className="text-muted-foreground hover:text-foreground transition-colors">What is image vectorization?</Link></li>
+              <li><Link href="/blog/color-vs-blackwhite-vectorization" className="text-muted-foreground hover:text-foreground transition-colors">Color vs B&W vectorization</Link></li>
+              <li><Link href="/blog/use-svg-in-canva-figma" className="text-muted-foreground hover:text-foreground transition-colors">Use SVG in Canva & Figma</Link></li>
+            </ul>
+          </div>
+          <div className="flex-1">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">About</p>
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              Free browser-based image vectorizer. Convert raster images to clean SVG vectors using open-source path-tracing technology.
+            </p>
+          </div>
+        </div>
+        <div className="mt-8 pt-6 border-t border-border/40 text-xs text-muted-foreground/60 flex flex-col sm:flex-row items-center justify-between gap-2">
+          <span>© {new Date().getFullYear()} Vectorizer. Free online image to SVG converter.</span>
+          <span>Powered by Potrace · No data stored · SVGs downloaded instantly</span>
+        </div>
+      </div>
+    </footer>
 
   </div>
   );
