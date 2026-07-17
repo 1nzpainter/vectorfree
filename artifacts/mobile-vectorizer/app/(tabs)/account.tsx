@@ -454,15 +454,34 @@ function SignInForm() {
   );
 }
 
+const GOOGLE_REVIEW_URL =
+  (process.env.EXPO_PUBLIC_GOOGLE_REVIEW_URL as string | undefined) ?? '';
+
 export default function AccountScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { isSignedIn, signOut } = useAuth();
   const { user } = useUser();
+  const { tokenBalance, reviewClaimUsed, claimReview } = useTokens();
+  const [claiming, setClaiming] = useState(false);
 
   const handleSignOut = async () => {
     await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     await signOut();
+  };
+
+  const handleClaimReview = async () => {
+    setClaiming(true);
+    try {
+      if (GOOGLE_REVIEW_URL) {
+        await Linking.openURL(GOOGLE_REVIEW_URL);
+      }
+      await claimReview();
+    } catch (e: unknown) {
+      Alert.alert('Error', e instanceof Error ? e.message : 'Could not claim reward');
+    } finally {
+      setClaiming(false);
+    }
   };
 
   const topPad = Platform.OS === 'web' ? 67 : insets.top;
@@ -581,6 +600,26 @@ export default function AccountScreen() {
 
             <Text style={s.sectionTitle}>Tokens</Text>
             <TokenCard />
+
+            {tokenBalance === 0 && !reviewClaimUsed && (
+              <TouchableOpacity
+                style={s.reviewBanner}
+                onPress={handleClaimReview}
+                disabled={claiming}
+                activeOpacity={0.8}
+              >
+                <Ionicons name="star" size={20} color={colors.primary} />
+                <Text style={s.reviewText}>
+                  Leave a Google review and get{' '}
+                  <Text style={{ fontFamily: 'Inter_700Bold' }}>3 free tokens</Text>
+                </Text>
+                {claiming ? (
+                  <ActivityIndicator color={colors.primary} size="small" />
+                ) : (
+                  <Text style={s.reviewLink}>Claim</Text>
+                )}
+              </TouchableOpacity>
+            )}
 
             <TouchableOpacity style={s.signOutBtn} onPress={handleSignOut} activeOpacity={0.7}>
               <Feather name="log-out" size={18} color={colors.destructive} />
