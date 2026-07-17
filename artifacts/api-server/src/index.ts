@@ -12,7 +12,7 @@ async function initStripe() {
 
   try {
     logger.info("Running Stripe schema migrations…");
-    await runMigrations({ databaseUrl });
+    await runMigrations({ databaseUrl, logger: { info: logger.info.bind(logger), warn: logger.warn.bind(logger), error: logger.error.bind(logger) } });
     logger.info("Stripe schema ready");
 
     const stripeSync = await getStripeSync();

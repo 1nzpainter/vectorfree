@@ -8,13 +8,13 @@ const router = Router();
 function requireAuth(req: any, res: any, next: any) {
   const auth = getAuth(req);
   const userId = auth?.userId;
-  if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+  if (!userId) { res.status(401).json({ error: 'Unauthorized' }); return; }
   req.userId = userId;
   next();
 }
 
 /** Get or create user session, returning token balance. */
-router.get('/session', requireAuth, async (req: any, res) => {
+router.get('/session', requireAuth, async (req: any, res): Promise<void> => {
   try {
     const userId: string = req.userId;
     let [user] = await db.select().from(users).where(eq(users.clerkUserId, userId));
@@ -29,7 +29,7 @@ router.get('/session', requireAuth, async (req: any, res) => {
 });
 
 /** Spend 1 token if available. */
-router.post('/spend-token', requireAuth, async (req: any, res) => {
+router.post('/spend-token', requireAuth, async (req: any, res): Promise<void> => {
   try {
     const userId: string = req.userId;
     let [user] = await db.select().from(users).where(eq(users.clerkUserId, userId));
@@ -37,7 +37,7 @@ router.post('/spend-token', requireAuth, async (req: any, res) => {
       [user] = await db.insert(users).values({ clerkUserId: userId }).returning();
     }
     if (user.tokenBalance <= 0) {
-      return res.json({ ok: false, requiresPurchase: true });
+      res.json({ ok: false, requiresPurchase: true }); return;
     }
     await db.update(users)
       .set({ tokenBalance: sql`${users.tokenBalance} - 1` })
@@ -50,7 +50,7 @@ router.post('/spend-token', requireAuth, async (req: any, res) => {
 });
 
 /** Claim 3 free tokens for leaving a Google review (honor system, once per account). */
-router.post('/review/claim', requireAuth, async (req: any, res) => {
+router.post('/review/claim', requireAuth, async (req: any, res): Promise<void> => {
   try {
     const userId: string = req.userId;
     let [user] = await db.select().from(users).where(eq(users.clerkUserId, userId));
@@ -58,7 +58,7 @@ router.post('/review/claim', requireAuth, async (req: any, res) => {
       [user] = await db.insert(users).values({ clerkUserId: userId }).returning();
     }
     if (user.reviewClaimUsed) {
-      return res.status(400).json({ error: 'Review reward already claimed' });
+      res.status(400).json({ error: 'Review reward already claimed' }); return;
     }
     await db.update(users)
       .set({ tokenBalance: sql`${users.tokenBalance} + 3`, reviewClaimUsed: true })

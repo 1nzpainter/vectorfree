@@ -20,7 +20,8 @@ export async function getStripeCredentials(): Promise<{ secretKey: string; webho
         }
       );
       if (resp.ok) {
-        const data = await resp.json();
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const data = await resp.json() as any;
         const settings = data.items?.[0]?.settings;
         if (settings?.secret_key) {
           return {

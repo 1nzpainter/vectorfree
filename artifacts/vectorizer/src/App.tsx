@@ -45,10 +45,9 @@ function ClerkProviderWithLocation({ children }: { children: React.ReactNode }) 
       )}
       routerPush={(to) => navigate(to.replace(basePath, '') || '/')}
       routerReplace={(to) => navigate(to.replace(basePath, '') || '/', { replace: true })}
-      afterSignInUrl={`${basePath}/`}
-      afterSignUpUrl={`${basePath}/`}
       signInUrl={`${basePath}/sign-in`}
       signUpUrl={`${basePath}/sign-up`}
+      afterSignOutUrl={`${basePath}/` || '/'}
       proxyUrl={
         import.meta.env.PROD
           ? `${window.location.origin}${basePath}/api/__clerk`

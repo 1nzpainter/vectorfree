@@ -79,18 +79,45 @@ export function Home() {
   const [isSpending, setIsSpending] = useState(false);
   const [isCheckingOut, setIsCheckingOut] = useState<'small' | 'large' | null>(null);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
+  // Balance snapshot saved before checkout; non-null means we're waiting for webhook credit
+  const [waitingForPayment, setWaitingForPayment] = useState<number | null>(null);
 
-  // Detect Stripe redirect return (?payment=success)
+  // Step 1 — Detect Stripe redirect, record pre-checkout balance from sessionStorage
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('payment') === 'success') {
-      setPaymentSuccess(true);
-      refetchTokens();
       window.history.replaceState({}, '', window.location.pathname);
+      const saved = sessionStorage.getItem('preCheckoutBalance');
+      sessionStorage.removeItem('preCheckoutBalance');
+      setWaitingForPayment(saved !== null ? parseInt(saved, 10) : 0);
+    }
+    return undefined;
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Step 2 — Poll /api/session while waiting for the webhook to credit tokens
+  useEffect(() => {
+    if (waitingForPayment === null) return undefined;
+    let cancelled = false;
+    (async () => {
+      for (let i = 0; i < 8 && !cancelled; i++) {
+        await new Promise<void>((r) => setTimeout(r, 1500));
+        if (!cancelled) refetchTokens();
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [waitingForPayment]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Step 3 — Show confirmed success once the balance actually increases
+  useEffect(() => {
+    if (waitingForPayment === null || tokenBalance === null) return undefined;
+    if (tokenBalance > waitingForPayment) {
+      setWaitingForPayment(null);
+      setPaymentSuccess(true);
       const t = setTimeout(() => setPaymentSuccess(false), 6000);
       return () => clearTimeout(t);
     }
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    return undefined;
+  }, [tokenBalance, waitingForPayment]);
 
   const handleGatedDownload = useCallback(async (downloadFn: () => void) => {
     if (!isSignedIn) { setLocation('/sign-in'); return; }
@@ -109,6 +136,10 @@ export function Home() {
   }, [isSignedIn, reviewClaimUsed, spendToken, setLocation]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleCheckout = async (pack: 'small' | 'large') => {
+    // Save current balance so we can verify webhook credit on return
+    if (tokenBalance !== null) {
+      sessionStorage.setItem('preCheckoutBalance', String(tokenBalance));
+    }
     setIsCheckingOut(pack);
     try {
       const url = await startCheckout(pack);
@@ -327,7 +358,7 @@ export function Home() {
                   <ShoppingCart className="w-3.5 h-3.5" />
                   Buy tokens
                 </Button>
-                <UserButton afterSignOutUrl="/" />
+                <UserButton />
               </>
             ) : (
               <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setLocation('/sign-in')}>
@@ -339,9 +370,14 @@ export function Home() {
         </div>
       </header>
 
+      {waitingForPayment !== null && !paymentSuccess && (
+        <div className="w-full bg-indigo-500/10 border-b border-indigo-500/20 text-indigo-300 text-sm text-center py-2.5 px-4">
+          ⏳ Payment received — confirming token credit…
+        </div>
+      )}
       {paymentSuccess && (
         <div className="w-full bg-emerald-500/10 border-b border-emerald-500/20 text-emerald-400 text-sm text-center py-2.5 px-4">
-          🎉 Payment successful — your tokens have been added.
+          ✅ Tokens confirmed — your balance has been updated.
         </div>
       )}
 

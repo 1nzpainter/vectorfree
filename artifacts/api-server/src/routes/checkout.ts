@@ -22,7 +22,7 @@ function requireAuth(req: any, res: any, next: any) {
 }
 
 /** Create a Stripe Checkout session for a token pack. */
-router.post('/checkout', requireAuth, async (req: any, res) => {
+router.post('/checkout', requireAuth, async (req: any, res): Promise<void> => {
   try {
     const { pack, successUrl, cancelUrl } = req.body as {
       pack: Pack;
@@ -30,8 +30,8 @@ router.post('/checkout', requireAuth, async (req: any, res) => {
       cancelUrl: string;
     };
 
-    if (!PACKS[pack]) return res.status(400).json({ error: 'Invalid pack' });
-    if (!successUrl || !cancelUrl) return res.status(400).json({ error: 'Missing successUrl or cancelUrl' });
+    if (!PACKS[pack]) { res.status(400).json({ error: 'Invalid pack' }); return; }
+    if (!successUrl || !cancelUrl) { res.status(400).json({ error: 'Missing successUrl or cancelUrl' }); return; }
 
     const userId: string = req.userId;
     const packConfig = PACKS[pack];
@@ -65,9 +65,8 @@ router.post('/checkout', requireAuth, async (req: any, res) => {
     `);
 
     if (!priceResult.rows.length) {
-      return res.status(503).json({
-        error: 'Token packs not yet configured. Please try again in a moment.',
-      });
+      res.status(503).json({ error: 'Token packs not yet configured. Please try again in a moment.' });
+      return;
     }
 
     const priceId = (priceResult.rows[0] as any).price_id;

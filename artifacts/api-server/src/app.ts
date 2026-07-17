@@ -35,15 +35,16 @@ app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
 app.post(
   "/api/stripe/webhook",
   express.raw({ type: "application/json" }),
-  async (req, res) => {
+  async (req, res): Promise<void> => {
     const signature = req.headers["stripe-signature"];
-    if (!signature) return res.status(400).json({ error: "Missing stripe-signature" });
+    if (!signature) { res.status(400).json({ error: "Missing stripe-signature" }); return; }
 
     const sig = Array.isArray(signature) ? signature[0] : signature;
 
     try {
       await WebhookHandlers.processWebhook(req.body as Buffer, sig);
-      await WebhookHandlers.handleTokenCrediting(req.body as Buffer, sig);
+      // Signature already verified by processWebhook — parse payload directly
+      await WebhookHandlers.handleTokenCrediting(req.body as Buffer);
       res.status(200).json({ received: true });
     } catch (err: any) {
       logger.error({ err }, "Webhook error");
