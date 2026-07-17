@@ -113,32 +113,39 @@ async function traceColor(img: Jimp, detail: Detail, smoothingLevel: number, col
 
   const opts = potraceOpts(detail, smoothingLevel);
 
-  // Trace all colour masks in parallel — each is independent
-  const layerResults = await Promise.all(colors.map(async (color) => {
-    const r = (color >> 16) & 0xff;
-    const g = (color >> 8) & 0xff;
-    const b = color & 0xff;
+  // Trace colour masks in batches of 4 — running all at once thrashes the CPU
+  // (they're all compute-bound) and is actually slower than small batches.
+  const BATCH = 4;
+  const layerResults: string[] = [];
+  for (let i = 0; i < colors.length; i += BATCH) {
+    const batch = colors.slice(i, i + BATCH);
+    const batchResults = await Promise.all(batch.map(async (color) => {
+      const r = (color >> 16) & 0xff;
+      const g = (color >> 8) & 0xff;
+      const b = color & 0xff;
 
-    // Build black-on-white mask for this colour (potrace traces dark pixels)
-    const mask = new Jimp(w, h, 0xffffffff);
-    posterized.scan(0, 0, w, h, (x, y, idx) => {
-      const { data } = posterized.bitmap;
-      const key = (data[idx] << 16) | (data[idx + 1] << 8) | data[idx + 2];
-      if (key === color && data[idx + 3] >= 16) {
-        mask.setPixelColor(0x000000ff, x, y);
-      }
-    });
+      // Build black-on-white mask for this colour (potrace traces dark pixels)
+      const mask = new Jimp(w, h, 0xffffffff);
+      posterized.scan(0, 0, w, h, (x, y, idx) => {
+        const { data } = posterized.bitmap;
+        const key = (data[idx] << 16) | (data[idx + 1] << 8) | data[idx + 2];
+        if (key === color && data[idx + 3] >= 16) {
+          mask.setPixelColor(0x000000ff, x, y);
+        }
+      });
 
-    const maskBuf = await mask.getBufferAsync(Jimp.MIME_PNG);
-    const svg = await new Promise<string>((res, rej) =>
-      potrace.trace(maskBuf, { ...opts, color: hexColor(r, g, b) }, (err: Error | null, s: string) =>
-        err ? rej(err) : res(s)
-      )
-    );
-    return extractPaths(svg)
-      ? `<g fill="${hexColor(r, g, b)}">${extractPaths(svg)}</g>`
-      : "";
-  }));
+      const maskBuf = await mask.getBufferAsync(Jimp.MIME_PNG);
+      const svg = await new Promise<string>((res, rej) =>
+        potrace.trace(maskBuf, { ...opts, color: hexColor(r, g, b) }, (err: Error | null, s: string) =>
+          err ? rej(err) : res(s)
+        )
+      );
+      return extractPaths(svg)
+        ? `<g fill="${hexColor(r, g, b)}">${extractPaths(svg)}</g>`
+        : "";
+    }));
+    layerResults.push(...batchResults);
+  }
 
   const layers = layerResults.filter(Boolean);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${layers.join("")}</svg>`;
@@ -151,13 +158,17 @@ router.post("/vectorize", upload.single("image"), async (req, res) => {
     const palette  = (req.body.palette  as Palette) ?? "color";
     const detail   = (req.body.detail   as Detail)  ?? "high";
     const smoothingLevel = Math.min(100, Math.max(0, parseInt(req.body.smoothingLevel ?? "50", 10)));
-    const colorCount = Math.min(32, Math.max(2, parseInt(req.body.colorCount ?? "16", 10)));
+    const colorCountRaw = Math.min(32, Math.max(2, parseInt(req.body.colorCount ?? "16", 10)));
+    // Ultra+Color: cap at 8 colours — beyond that the gains are invisible but
+    // cost doubles per extra colour layer.
+    const colorCount = (detail === "ultra" && palette === "color") ? Math.min(colorCountRaw, 8) : colorCountRaw;
 
     const img = await Jimp.read(req.file.buffer);
 
     // Color mode is much more expensive (one Potrace call per color), so use a
     // lower resolution cap to keep processing time reasonable.
-    const MAX = palette === "color" ? 512 : 1024;
+    // Ultra+Color is the worst case — drop further to 320px to stay under ~10s.
+    const MAX = palette === "color" ? (detail === "ultra" ? 320 : 512) : 1024;
     if (img.getWidth() > MAX || img.getHeight() > MAX) img.scaleToFit(MAX, MAX);
 
     // Potrace traces dark regions — invert dark-background images so light
