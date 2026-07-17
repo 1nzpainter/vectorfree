@@ -4,6 +4,7 @@ import { publishableKeyFromHost } from '@clerk/react/internal';
 import { Route, Switch, Router as WouterRouter, useLocation } from 'wouter';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { HelmetProvider } from 'react-helmet-async';
+import { Toaster } from '@/components/ui/toaster';
 import NotFound from '@/pages/not-found';
 import { Home } from '@/pages/home';
 import { SignInPage } from '@/pages/sign-in';
@@ -93,6 +94,7 @@ function App() {
           <ClerkProviderWithLocation>
             <QueryClientProvider client={queryClient}>
               <Router />
+              <Toaster />
             </QueryClientProvider>
           </ClerkProviderWithLocation>
         </WouterRouter>

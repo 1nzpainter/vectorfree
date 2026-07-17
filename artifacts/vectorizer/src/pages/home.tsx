@@ -34,6 +34,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog';
+import { useToast } from '@/hooks/use-toast';
 import { 
   useVectorizer, 
   VectorizerOptions, 
@@ -75,6 +76,7 @@ export function Home() {
   const [, setLocation] = useLocation();
   const { tokenBalance, reviewClaimUsed, spendToken, startCheckout, claimReview, refetch: refetchTokens } = useTokens();
 
+  const { toast } = useToast();
   const [showTokenShop, setShowTokenShop] = useState(false);
   const [showReviewBanner, setShowReviewBanner] = useState(false);
   const [isSpending, setIsSpending] = useState(false);
@@ -130,11 +132,15 @@ export function Home() {
         if (!reviewClaimUsed) setShowReviewBanner(true);
       } else if (res.requiresPurchase) {
         setShowTokenShop(true);
+      } else {
+        toast({ title: 'Download failed', description: 'Something went wrong. Please try again.', variant: 'destructive' });
       }
+    } catch {
+      toast({ title: 'Download failed', description: 'Could not reach the server. Check your connection and try again.', variant: 'destructive' });
     } finally {
       setIsSpending(false);
     }
-  }, [isSignedIn, reviewClaimUsed, spendToken, setLocation]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isSignedIn, reviewClaimUsed, spendToken, setLocation, toast]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleCheckout = async (pack: 'small' | 'large') => {
     // Save current balance so we can verify webhook credit on return
