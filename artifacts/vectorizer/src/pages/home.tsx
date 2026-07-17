@@ -454,6 +454,9 @@ export function Home() {
                   <ShoppingCart className="w-3.5 h-3.5" />
                   Buy tokens
                 </Button>
+                <Link href="/help" className="text-sm text-muted-foreground hover:text-foreground transition-colors hidden sm:block">
+                  Help
+                </Link>
                 <UserButton />
               </>
             ) : (

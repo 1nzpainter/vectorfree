@@ -5,6 +5,7 @@ import { Route, Switch, Router as WouterRouter, useLocation } from 'wouter';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { HelmetProvider } from 'react-helmet-async';
 import { Toaster } from '@/components/ui/toaster';
+import { Toaster as SonnerToaster } from 'sonner';
 import { useEffect } from 'react';
 import NotFound from '@/pages/not-found';
 import { Home } from '@/pages/home';
@@ -12,6 +13,7 @@ import { SignInPage } from '@/pages/sign-in';
 import { SignUpPage } from '@/pages/sign-up';
 import { BlogPage } from '@/pages/blog';
 import { BlogArticlePage } from '@/pages/blog-article';
+import { HelpPage } from '@/pages/HelpPage';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, staleTime: 10_000 } },
@@ -87,6 +89,7 @@ function Router() {
       <Route path="/sign-in/*" component={SignInPage} />
       <Route path="/sign-up" component={SignUpPage} />
       <Route path="/sign-up/*" component={SignUpPage} />
+      <Route path="/help" component={HelpPage} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -121,6 +124,7 @@ function App() {
               <HideClerkDevBadge />
               <Router />
               <Toaster />
+              <SonnerToaster position="bottom-right" theme="dark" richColors />
             </QueryClientProvider>
           </ClerkProviderWithLocation>
         </WouterRouter>
