@@ -1,0 +1,23 @@
+kind = "mobile"
+previewPath = "/mobile-vectorizer/"
+title = "SVG Vectorizer Mobile"
+version = "1.0.0"
+id = "artifacts/mobile-vectorizer"
+router = "expo-domain"
+
+[[services]]
+name = "expo"
+ensurePreviewReachable = "/status"
+paths = [ "/mobile-vectorizer/" ]
+localPort = 25060
+
+[services.development]
+run = "pnpm --filter @workspace/mobile-vectorizer run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/mobile-vectorizer", "run", "build" ]
+run = [ "pnpm", "--filter", "@workspace/mobile-vectorizer", "run", "serve" ]
+
+[services.env]
+PORT = "25060"
+BASE_PATH = "/mobile-vectorizer/"
