@@ -33,6 +33,26 @@ router.post('/checkout', requireAuth, async (req: any, res): Promise<void> => {
     if (!PACKS[pack]) { res.status(400).json({ error: 'Invalid pack' }); return; }
     if (!successUrl || !cancelUrl) { res.status(400).json({ error: 'Missing successUrl or cancelUrl' }); return; }
 
+    // Validate that redirect URLs belong to the application's own origin to prevent open-redirect abuse
+    const allowedOrigin = process.env.ALLOWED_ORIGIN ??
+      (process.env.REPLIT_DOMAINS ? `https://${process.env.REPLIT_DOMAINS.split(',')[0].trim()}` : null);
+    if (!allowedOrigin) {
+      req.log?.error('ALLOWED_ORIGIN is not configured');
+      res.status(500).json({ error: 'Checkout failed' });
+      return;
+    }
+    try {
+      const successOrigin = new URL(successUrl).origin;
+      const cancelOrigin = new URL(cancelUrl).origin;
+      if (successOrigin !== allowedOrigin || cancelOrigin !== allowedOrigin) {
+        res.status(400).json({ error: 'Invalid redirect URL' });
+        return;
+      }
+    } catch {
+      res.status(400).json({ error: 'Invalid redirect URL' });
+      return;
+    }
+
     const userId: string = req.userId;
     const packConfig = PACKS[pack];
 
@@ -84,7 +104,7 @@ router.post('/checkout', requireAuth, async (req: any, res): Promise<void> => {
     res.json({ url: session.url });
   } catch (err: any) {
     req.log?.error({ err }, 'checkout error');
-    res.status(500).json({ error: err.message ?? 'Checkout failed' });
+    res.status(500).json({ error: 'Checkout failed' });
   }
 });
 
