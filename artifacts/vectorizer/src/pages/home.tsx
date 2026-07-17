@@ -486,7 +486,7 @@ export function Home() {
                   </div>
                 </div>
                 <div className="mt-6 text-center text-sm text-muted-foreground/60 flex items-center justify-center gap-2">
-                  <span className={`w-2 h-2 rounded-full ${isSignedIn ? 'bg-primary/80' : 'bg-amber-500/80'}`}></span>
+                  <span className={`w-2 h-2 rounded-full ${isSignedIn ? 'bg-primary/80' : 'bg-muted-foreground/60'}`}></span>
                   {isSignedIn
                     ? `${tokenBalance ?? '—'} token${tokenBalance === 1 ? '' : 's'} remaining · 1 token per download`
                     : 'Sign in to download your vectorized SVGs'}
@@ -871,7 +871,7 @@ export function Home() {
       <div className="fixed bottom-4 inset-x-4 md:inset-x-auto md:right-4 md:left-auto md:w-[22rem] z-50 bg-card border border-border shadow-2xl rounded-xl p-4 space-y-3 animate-in slide-in-from-bottom-4 fade-in duration-300">
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2 font-semibold text-sm">
-            <Star className="w-4 h-4 text-yellow-400 fill-yellow-400" />
+            <Star className="w-4 h-4 text-primary fill-primary" />
             Enjoying VectorFree?
           </div>
           <button
