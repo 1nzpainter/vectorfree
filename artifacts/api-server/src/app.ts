@@ -53,7 +53,32 @@ app.post(
   },
 );
 
-app.use(cors({ credentials: true, origin: true }));
+// Build an explicit allowlist from ALLOWED_ORIGINS (comma-separated) and the
+// Replit-injected REPLIT_DOMAINS so the dev preview always works without
+// echoing arbitrary origins back with credentials enabled.
+const ALLOWED_ORIGINS: Set<string> = new Set([
+  ...(process.env.ALLOWED_ORIGINS ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean),
+  ...(process.env.REPLIT_DOMAINS ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((d) => `https://${d}`),
+]);
+
+app.use(
+  cors({
+    credentials: true,
+    origin: (origin, callback) => {
+      // No Origin header = same-origin or server-to-server — allow.
+      if (!origin) { callback(null, true); return; }
+      if (ALLOWED_ORIGINS.has(origin)) { callback(null, true); return; }
+      callback(new Error(`CORS: origin '${origin}' not in allowlist`));
+    },
+  }),
+);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 

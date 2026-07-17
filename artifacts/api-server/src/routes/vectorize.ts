@@ -1,14 +1,35 @@
-import { Router } from "express";
+import { Router, type Request, type Response, type NextFunction } from "express";
 import multer from "multer";
 import Jimp from "jimp";
 import potrace from "potrace";
 import sharp from "sharp";
 import { getAuth } from "@clerk/express";
 import { db, users } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { eq, gt, and, sql } from "drizzle-orm";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
+
+function requireAuth(req: Request, res: Response, next: NextFunction): void {
+  const auth = getAuth(req);
+  const userId = auth?.userId;
+  if (!userId) { res.status(401).json({ error: "Unauthorized" }); return; }
+  (req as any).userId = userId;
+  next();
+}
+
+/**
+ * Atomically deduct 1 token from the user's balance (WHERE token_balance > 0).
+ * Returns true if the deduction succeeded, false if the balance was already 0.
+ */
+async function deductToken(userId: string): Promise<boolean> {
+  const updated = await db
+    .update(users)
+    .set({ tokenBalance: sql`${users.tokenBalance} - 1` })
+    .where(and(eq(users.clerkUserId, userId), gt(users.tokenBalance, 0)))
+    .returning({ tokenBalance: users.tokenBalance });
+  return updated.length > 0;
+}
 
 type Palette = "color" | "grayscale" | "blackwhite";
 type Detail  = "low" | "medium" | "high" | "ultra";
@@ -189,9 +210,19 @@ async function traceColor(img: Jimp, detail: Detail, smoothingLevel: number, col
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${layers.join("")}</svg>`;
 }
 
-router.post("/vectorize", upload.single("image"), async (req, res) => {
+router.post("/vectorize", requireAuth, upload.single("image"), async (req, res) => {
   try {
     if (!req.file) { res.status(400).json({ error: "No image provided" }); return; }
+
+    // Enforce token gate server-side: atomically deduct 1 token before
+    // spending any CPU on Potrace. The WHERE token_balance > 0 predicate
+    // makes this race-safe — concurrent requests cannot both deduct from a
+    // balance of 1.
+    const userId: string = (req as any).userId;
+    const tokenDeducted = await deductToken(userId);
+    if (!tokenDeducted) {
+      res.status(402).json({ ok: false, requiresPurchase: true }); return;
+    }
 
 
     const palette  = (req.body.palette  as Palette) ?? "color";

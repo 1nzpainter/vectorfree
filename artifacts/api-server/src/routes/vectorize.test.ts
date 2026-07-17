@@ -8,14 +8,69 @@
  * Test images are generated programmatically with Jimp — no fixture files needed.
  */
 
-import { describe, it, expect, beforeAll } from "vitest";
+import { describe, it, expect, beforeAll, vi } from "vitest";
 import express, { type Request, type Response, type NextFunction } from "express";
 import request from "supertest";
 import Jimp from "jimp";
+
+// ---------------------------------------------------------------------------
+// Hoisted mock state shared between vi.mock factories and test bodies
+// ---------------------------------------------------------------------------
+const { mockDeductResult, mockDb } = vi.hoisted(() => {
+  // By default deductToken succeeds (returns a row = balance was > 0).
+  const mockDeductResult = { rows: [{ tokenBalance: 4 }] };
+
+  const mockUpdate = vi.fn();
+  const mockDb = { update: mockUpdate };
+
+  // Wire up the drizzle chain: db.update().set().where().returning()
+  function rewire() {
+    mockUpdate.mockImplementation(() => ({
+      set: vi.fn(() => ({
+        where: vi.fn(() => ({
+          returning: vi.fn(() => Promise.resolve(mockDeductResult.rows)),
+        })),
+      })),
+    }));
+  }
+  rewire();
+
+  return { mockDeductResult, mockDb };
+});
+
+// ---------------------------------------------------------------------------
+// Module mocks — must be declared before any imports that pull in the mocked modules
+// ---------------------------------------------------------------------------
+
+vi.mock("@clerk/express", () => ({
+  getAuth: vi.fn(() => ({ userId: "user_test123" })),
+}));
+
+vi.mock("@workspace/db", () => ({
+  db: mockDb,
+  users: {
+    clerkUserId: "clerkUserId",
+    tokenBalance: "tokenBalance",
+  },
+}));
+
+vi.mock("drizzle-orm", async (importOriginal) => {
+  // Keep real helpers we don't need to stub
+  return {
+    eq: vi.fn(() => "eq-expr"),
+    gt: vi.fn(() => "gt-expr"),
+    and: vi.fn(() => "and-expr"),
+    sql: vi.fn((_strings: TemplateStringsArray, ..._values: unknown[]) => "sql-expr"),
+  };
+});
+
+// ---------------------------------------------------------------------------
+// Import the router AFTER mocks are declared
+// ---------------------------------------------------------------------------
 import vectorizeRouter from "./vectorize.js";
 
 // ---------------------------------------------------------------------------
-// Minimal test app — no Clerk, no DB, just the route under test
+// Minimal test app
 // pino-http attaches req.log; stub it so the route's error handler works
 // ---------------------------------------------------------------------------
 function buildApp() {
@@ -354,5 +409,38 @@ describe("Input validation", () => {
       .field("palette", "color");
 
     expect(res.status).toBe(400);
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe("Authentication and token gate", () => {
+  it("returns 401 when no auth session is present", async () => {
+    const { getAuth } = await import("@clerk/express");
+    (getAuth as ReturnType<typeof vi.fn>).mockReturnValueOnce({ userId: null });
+
+    const res = await request(app)
+      .post("/api/vectorize")
+      .field("palette", "blackwhite")
+      .field("detail", "low")
+      .attach("image", lightBuf, { filename: "light.png", contentType: "image/png" });
+
+    expect(res.status).toBe(401);
+  });
+
+  it("returns 402 when the user has no tokens", async () => {
+    // Simulate deductToken returning empty array (balance was 0, WHERE token_balance > 0 matched nothing)
+    mockDeductResult.rows = [];
+
+    const res = await request(app)
+      .post("/api/vectorize")
+      .field("palette", "blackwhite")
+      .field("detail", "low")
+      .attach("image", lightBuf, { filename: "light.png", contentType: "image/png" });
+
+    expect(res.status).toBe(402);
+    expect(res.body).toMatchObject({ ok: false, requiresPurchase: true });
+
+    // Restore for subsequent tests
+    mockDeductResult.rows = [{ tokenBalance: 4 }];
   });
 });
