@@ -168,7 +168,8 @@ async function startMetro(expoPublicDomain, expoPublicReplId) {
   if (metroProcess.stderr) {
     metroProcess.stderr.on('data', (data) => {
       const output = data.toString().trim();
-      if (output) console.error(`[Metro Error] ${output}`);
+      // Use console.log so Metro errors always appear in deployment build logs
+      if (output) console.log(`[Metro Error] ${output}`);
     });
   }
 
@@ -196,6 +197,9 @@ async function downloadFile(url, outputPath) {
     const response = await fetch(url, { signal: controller.signal });
 
     if (!response.ok) {
+      let body = '';
+      try { body = await response.text(); } catch (_) {}
+      console.error(`[Metro Bundle Error] HTTP ${response.status}: ${body.slice(0, 2000)}`);
       throw new Error(`HTTP ${response.status}`);
     }
 
@@ -264,6 +268,9 @@ async function downloadManifest(platform) {
     });
 
     if (!response.ok) {
+      let body = '';
+      try { body = await response.text(); } catch (_) {}
+      console.error(`[Metro Manifest Error] HTTP ${response.status}: ${body.slice(0, 2000)}`);
       throw new Error(`HTTP ${response.status}`);
     }
 
