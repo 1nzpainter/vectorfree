@@ -66,15 +66,21 @@ app.post(
 
     const sig = Array.isArray(signature) ? signature[0] : signature;
 
+    // Signature verification — failure means the request is invalid; return 400
+    // so Stripe knows we rejected it (not a transient error on our side).
     try {
       await WebhookHandlers.processWebhook(req.body as Buffer, sig);
-      // Signature already verified by processWebhook — parse payload directly
-      await WebhookHandlers.handleTokenCrediting(req.body as Buffer);
-      res.status(200).json({ received: true });
     } catch (err: any) {
-      logger.error({ err }, "Webhook error");
-      res.status(400).json({ error: "Webhook processing error" });
+      logger.error({ err }, "Webhook signature verification failed");
+      res.status(400).json({ error: "Webhook signature verification failed" });
+      return;
     }
+
+    // Token crediting — handleTokenCrediting never throws; it queues failures
+    // for the reconciliation job. Always return 200 so Stripe stops retrying:
+    // retries can't help while the DB is down, and the queue is the safety net.
+    await WebhookHandlers.handleTokenCrediting(req.body as Buffer);
+    res.status(200).json({ received: true });
   },
 );
 

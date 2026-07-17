@@ -32,6 +32,16 @@ async function initStripe() {
     stripeSync.syncBackfill()
       .then(() => logger.info("Stripe backfill complete"))
       .catch((err) => logger.error({ err }, "Stripe backfill error"));
+
+  // Replay any webhook events that failed token-crediting during a previous
+  // DB outage. Also schedule periodic replays every 5 minutes.
+  const { WebhookHandlers } = await import("./webhookHandlers.js");
+  WebhookHandlers.replayPendingWebhookEvents()
+    .catch((err) => logger.error({ err }, "Initial webhook replay error"));
+  setInterval(() => {
+    WebhookHandlers.replayPendingWebhookEvents()
+      .catch((err) => logger.error({ err }, "Periodic webhook replay error"));
+  }, 5 * 60 * 1000);
   } catch (err) {
     logger.error({ err }, "Stripe initialisation failed");
     // Don't throw — let the server start even if Stripe is temporarily unavailable
