@@ -436,10 +436,6 @@ export function Home() {
             layout
             className="mb-8 text-center"
           >
-            <div className="text-3xl font-bold tracking-tight text-foreground flex items-center justify-center gap-3">
-              <Wand2 className="w-8 h-8 text-primary" />
-              VectorFree
-            </div>
             <h1 className="mt-2 text-muted-foreground">
               Convert raster images to clean SVG vectors
             </h1>
