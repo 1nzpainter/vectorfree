@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="14" fill="#1e1b4b"/>
+  <!-- wand -->
+  <line x1="18" y1="46" x2="42" y2="22" stroke="#6366f1" stroke-width="3.5" stroke-linecap="round"/>
+  <rect x="38" y="18" width="9" height="9" rx="2" transform="rotate(45 42.5 22.5)" fill="#6366f1"/>
+  <!-- sparkles -->
+  <circle cx="16" cy="20" r="2" fill="#a5b4fc"/>
+  <circle cx="48" cy="44" r="1.5" fill="#a5b4fc"/>
+  <circle cx="50" cy="18" r="1.2" fill="#c7d2fe"/>
+  <circle cx="14" cy="44" r="1" fill="#c7d2fe"/>
+  <!-- bezier curve hint -->
+  <path d="M24 50 Q36 34 50 30" stroke="#818cf8" stroke-width="2" stroke-linecap="round" fill="none" stroke-dasharray="3 3"/>
+</svg>

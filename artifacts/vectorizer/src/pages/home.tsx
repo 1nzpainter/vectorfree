@@ -16,7 +16,23 @@ import {
   ChevronDown,
   Code,
   FileDown,
+  Coins,
+  Star,
+  ExternalLink,
+  LogIn,
+  Loader2,
+  ShoppingCart,
 } from 'lucide-react';
+import { useAuth, UserButton } from '@clerk/react';
+import { useLocation } from 'wouter';
+import { useTokens } from '@/hooks/use-tokens';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog';
 import { 
   useVectorizer, 
   VectorizerOptions, 
@@ -52,6 +68,54 @@ export function Home() {
     downloadSvg, 
     reset 
   } = useVectorizer();
+
+  // ── Auth & token state ────────────────────────────────────────────────────
+  const { isSignedIn } = useAuth();
+  const [, setLocation] = useLocation();
+  const { tokenBalance, reviewClaimUsed, spendToken, startCheckout, claimReview, refetch: refetchTokens } = useTokens();
+
+  const [showTokenShop, setShowTokenShop] = useState(false);
+  const [showReviewBanner, setShowReviewBanner] = useState(false);
+  const [isSpending, setIsSpending] = useState(false);
+  const [isCheckingOut, setIsCheckingOut] = useState<'small' | 'large' | null>(null);
+  const [paymentSuccess, setPaymentSuccess] = useState(false);
+
+  // Detect Stripe redirect return (?payment=success)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('payment') === 'success') {
+      setPaymentSuccess(true);
+      refetchTokens();
+      window.history.replaceState({}, '', window.location.pathname);
+      const t = setTimeout(() => setPaymentSuccess(false), 6000);
+      return () => clearTimeout(t);
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleGatedDownload = useCallback(async (downloadFn: () => void) => {
+    if (!isSignedIn) { setLocation('/sign-in'); return; }
+    setIsSpending(true);
+    try {
+      const res = await spendToken();
+      if (res.ok) {
+        downloadFn();
+        if (!reviewClaimUsed) setShowReviewBanner(true);
+      } else if (res.requiresPurchase) {
+        setShowTokenShop(true);
+      }
+    } finally {
+      setIsSpending(false);
+    }
+  }, [isSignedIn, reviewClaimUsed, spendToken, setLocation]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleCheckout = async (pack: 'small' | 'large') => {
+    setIsCheckingOut(pack);
+    try {
+      const url = await startCheckout(pack);
+      if (url) window.location.href = url;
+    } catch { /* error surfaced by startCheckout */ }
+    finally { setIsCheckingOut(null); }
+  };
 
   const [appState, setAppState] = useState<AppState>('upload');
   const [file, setFile] = useState<File | null>(null);
@@ -237,22 +301,66 @@ export function Home() {
   }, []);
 
   return (
-    <div className="min-h-[100dvh] flex flex-col items-center justify-center p-4 md:p-8">
-      <div className="w-full max-w-5xl mx-auto flex flex-col items-center">
-        
-        {/* Header - shown only when not in result state, or maybe always but smaller */}
-        <motion.div 
-          layout
-          className="mb-8 text-center"
-        >
-          <h1 className="text-3xl font-bold tracking-tight text-foreground flex items-center justify-center gap-3">
-            <Wand2 className="w-8 h-8 text-primary" />
-            Image Vectorizer
-          </h1>
-          <p className="mt-2 text-muted-foreground">
-            Convert raster images to clean SVG vectors
-          </p>
-        </motion.div>
+    <div className="min-h-[100dvh] flex flex-col">
+
+      {/* ── Sticky top bar ─────────────────────────────────────────────── */}
+      <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/90 backdrop-blur-sm">
+        <div className="flex h-14 items-center justify-between px-4 md:px-8 max-w-5xl mx-auto w-full">
+          <div className="flex items-center gap-2.5">
+            <img src="/logo.svg" alt="" className="w-7 h-7" />
+            <span className="font-semibold text-foreground">Vectorizer</span>
+          </div>
+          <div className="flex items-center gap-3">
+            {isSignedIn ? (
+              <>
+                <button
+                  className="flex items-center gap-1.5 bg-primary/10 border border-primary/20 rounded-full px-3 py-1 hover:bg-primary/20 transition-colors"
+                  onClick={() => setShowTokenShop(true)}
+                  title="Buy more tokens"
+                >
+                  <Coins className="w-3.5 h-3.5 text-primary" />
+                  <span className="text-sm font-medium text-primary tabular-nums">
+                    {tokenBalance ?? '—'}
+                  </span>
+                </button>
+                <Button size="sm" variant="outline" className="gap-1.5 text-xs" onClick={() => setShowTokenShop(true)}>
+                  <ShoppingCart className="w-3.5 h-3.5" />
+                  Buy tokens
+                </Button>
+                <UserButton afterSignOutUrl="/" />
+              </>
+            ) : (
+              <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setLocation('/sign-in')}>
+                <LogIn className="w-3.5 h-3.5" />
+                Sign in
+              </Button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {paymentSuccess && (
+        <div className="w-full bg-emerald-500/10 border-b border-emerald-500/20 text-emerald-400 text-sm text-center py-2.5 px-4">
+          🎉 Payment successful — your tokens have been added.
+        </div>
+      )}
+
+      <div className="flex-1 flex flex-col items-center justify-center p-4 md:p-8">
+        <div className="w-full max-w-5xl mx-auto flex flex-col items-center">
+
+          {/* Title */}
+          <motion.div
+            layout
+            className="mb-8 text-center"
+          >
+            <h1 className="text-3xl font-bold tracking-tight text-foreground flex items-center justify-center gap-3">
+              <Wand2 className="w-8 h-8 text-primary" />
+              Image Vectorizer
+            </h1>
+            <p className="mt-2 text-muted-foreground">
+              Convert raster images to clean SVG vectors
+            </p>
+          </motion.div>
 
         <main className="w-full relative">
           <AnimatePresence mode="wait">
@@ -295,8 +403,10 @@ export function Home() {
                   </div>
                 </div>
                 <div className="mt-6 text-center text-sm text-muted-foreground/60 flex items-center justify-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-green-500/80"></span>
-                  No server upload — everything runs locally in your browser
+                  <span className={`w-2 h-2 rounded-full ${isSignedIn ? 'bg-primary/80' : 'bg-amber-500/80'}`}></span>
+                  {isSignedIn
+                    ? `${tokenBalance ?? '—'} token${tokenBalance === 1 ? '' : 's'} remaining · 1 token per download`
+                    : 'Sign in to download your vectorized SVGs'}
                 </div>
               </motion.div>
             )}
@@ -620,10 +730,13 @@ export function Home() {
                     <Button
                       size="lg"
                       className="flex-1 sm:flex-none sm:min-w-[180px] text-base font-semibold rounded-r-none border-r border-primary-border/40"
-                      onClick={() => downloadSvg(svgInverted ? svgWithInvert(result.svgString) : result.svgString, result.originalFile.name)}
+                      onClick={() => handleGatedDownload(() => downloadSvg(svgInverted ? svgWithInvert(result.svgString) : result.svgString, result.originalFile.name))}
+                      disabled={isSpending}
                     >
-                      <FileDown className="w-5 h-5 mr-2" />
-                      Download SVG
+                      {isSpending
+                        ? <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                        : <FileDown className="w-5 h-5 mr-2" />}
+                      {isSpending ? 'Downloading…' : 'Download SVG'}
                     </Button>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -632,7 +745,7 @@ export function Home() {
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" className="w-52">
-                        <DropdownMenuItem onClick={() => downloadSvg(svgInverted ? svgWithInvert(result.svgString) : result.svgString, result.originalFile.name)}>
+                        <DropdownMenuItem onClick={() => handleGatedDownload(() => downloadSvg(svgInverted ? svgWithInvert(result.svgString) : result.svgString, result.originalFile.name))}>
                           <FileDown className="w-4 h-4 mr-2" />
                           Download .svg file
                         </DropdownMenuItem>
@@ -668,6 +781,120 @@ export function Home() {
           </AnimatePresence>
         </main>
       </div>
-    </div>
+    </div>{/* /flex-1 center */}
+
+    {/* ── Google review banner ───────────────────────────────────────── */}
+    {showReviewBanner && (
+      <div className="fixed bottom-4 inset-x-4 md:inset-x-auto md:right-4 md:left-auto md:w-[22rem] z-50 bg-card border border-border shadow-2xl rounded-xl p-4 space-y-3 animate-in slide-in-from-bottom-4 fade-in duration-300">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex items-center gap-2 font-semibold text-sm">
+            <Star className="w-4 h-4 text-yellow-400 fill-yellow-400" />
+            Enjoying Vectorizer?
+          </div>
+          <button
+            className="text-muted-foreground hover:text-foreground transition-colors text-lg leading-none"
+            onClick={() => setShowReviewBanner(false)}
+            aria-label="Dismiss"
+          >
+            ×
+          </button>
+        </div>
+        {!reviewClaimUsed ? (
+          <>
+            <p className="text-sm text-muted-foreground">
+              Leave us a Google review and earn{' '}
+              <strong className="text-foreground">3 free tokens</strong>.
+            </p>
+            <Button
+              size="sm"
+              className="w-full gap-1.5"
+              onClick={async () => {
+                const url = import.meta.env.VITE_GOOGLE_REVIEW_URL as string | undefined;
+                if (url) window.open(url, '_blank', 'noopener');
+                await claimReview();
+                setShowReviewBanner(false);
+              }}
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              Leave a review &amp; claim tokens
+            </Button>
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Thanks for your support! Keep creating amazing vectors. ✨
+          </p>
+        )}
+      </div>
+    )}
+
+    {/* ── Token shop dialog ──────────────────────────────────────────── */}
+    <Dialog open={showTokenShop} onOpenChange={setShowTokenShop}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Coins className="w-5 h-5 text-primary" />
+            Get More Tokens
+          </DialogTitle>
+          <DialogDescription>
+            Each SVG download costs 1 token. You currently have{' '}
+            <strong className="text-foreground">{tokenBalance ?? 0}</strong>{' '}
+            {tokenBalance === 1 ? 'token' : 'tokens'}.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-3 pt-2">
+          {/* Small pack */}
+          <button
+            className="w-full flex items-center justify-between p-4 rounded-lg border border-border hover:border-primary/50 hover:bg-primary/5 transition-colors text-left disabled:opacity-50 disabled:cursor-not-allowed"
+            onClick={() => handleCheckout('small')}
+            disabled={!!isCheckingOut}
+          >
+            <div>
+              <p className="font-semibold text-sm">5 Tokens</p>
+              <p className="text-xs text-muted-foreground mt-0.5">5 image downloads</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="text-right">
+                <p className="font-bold text-primary text-lg leading-none">$4</p>
+                <p className="text-[11px] text-muted-foreground mt-0.5">$0.80 / token</p>
+              </div>
+              {isCheckingOut === 'small' && (
+                <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
+              )}
+            </div>
+          </button>
+
+          {/* Large pack */}
+          <button
+            className="w-full flex items-center justify-between p-4 rounded-lg border-2 border-primary/40 bg-primary/5 hover:border-primary/70 hover:bg-primary/10 transition-colors text-left relative disabled:opacity-50 disabled:cursor-not-allowed"
+            onClick={() => handleCheckout('large')}
+            disabled={!!isCheckingOut}
+          >
+            <span className="absolute -top-2.5 right-3 text-[11px] bg-primary text-primary-foreground font-semibold px-2 py-0.5 rounded-full">
+              Best value
+            </span>
+            <div>
+              <p className="font-semibold text-sm">12 Tokens</p>
+              <p className="text-xs text-muted-foreground mt-0.5">12 image downloads</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="text-right">
+                <p className="font-bold text-primary text-lg leading-none">$8</p>
+                <p className="text-[11px] text-muted-foreground mt-0.5">$0.67 / token</p>
+              </div>
+              {isCheckingOut === 'large' && (
+                <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
+              )}
+            </div>
+          </button>
+
+          <p className="text-xs text-muted-foreground text-center pt-1">
+            Secured by Stripe · No subscription · Pay as you go
+          </p>
+        </div>
+      </DialogContent>
+    </Dialog>
+
+  </div>
   );
 }
