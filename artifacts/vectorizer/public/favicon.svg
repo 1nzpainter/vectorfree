@@ -1,3 +1,14 @@
 <svg width="180" height="180" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg">
-<rect width="180" height="180" rx="36" fill="#FF3C00"/>
+  <rect width="180" height="180" rx="40" fill="#1a1008"/>
+  <!-- Bezier path -->
+  <path d="M38 140 C56 100 124 80 142 40" stroke="#FF3C00" stroke-width="9" stroke-linecap="round" fill="none"/>
+  <!-- Control handle lines -->
+  <line x1="38" y1="140" x2="62" y2="100" stroke="#FF7A40" stroke-width="4" stroke-linecap="round" opacity="0.6"/>
+  <line x1="142" y1="40" x2="118" y2="80" stroke="#FF7A40" stroke-width="4" stroke-linecap="round" opacity="0.6"/>
+  <!-- Anchor nodes -->
+  <circle cx="38" cy="140" r="10" fill="#FF3C00"/>
+  <circle cx="142" cy="40" r="10" fill="#FF3C00"/>
+  <!-- Control point diamonds -->
+  <rect x="48" y="88" width="14" height="14" rx="3" transform="rotate(45 55 95)" fill="#FFAA00"/>
+  <rect x="104" y="68" width="14" height="14" rx="3" transform="rotate(45 111 75)" fill="#FFAA00"/>
 </svg>

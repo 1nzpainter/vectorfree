@@ -386,7 +386,7 @@ export function Home() {
         <div className="flex h-14 items-center justify-between px-4 md:px-8 max-w-5xl mx-auto w-full">
           <div className="flex items-center gap-2.5">
             <img src="/logo.svg" alt="" className="w-7 h-7" />
-            <span className="font-semibold text-foreground">Vectorizer</span>
+            <span className="font-semibold text-foreground">VectorFree</span>
           </div>
           <div className="flex items-center gap-3">
             {isSignedIn ? (
@@ -418,7 +418,7 @@ export function Home() {
       </header>
 
       {waitingForPayment !== null && !paymentSuccess && (
-        <div className="w-full bg-indigo-500/10 border-b border-indigo-500/20 text-indigo-300 text-sm text-center py-2.5 px-4">
+        <div className="w-full bg-orange-500/10 border-b border-orange-500/20 text-orange-300 text-sm text-center py-2.5 px-4">
           ⏳ Payment received — confirming token credit…
         </div>
       )}
@@ -438,7 +438,7 @@ export function Home() {
           >
             <h1 className="text-3xl font-bold tracking-tight text-foreground flex items-center justify-center gap-3">
               <Wand2 className="w-8 h-8 text-primary" />
-              Image Vectorizer
+              VectorFree
             </h1>
             <p className="mt-2 text-muted-foreground">
               Convert raster images to clean SVG vectors
@@ -872,7 +872,7 @@ export function Home() {
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2 font-semibold text-sm">
             <Star className="w-4 h-4 text-yellow-400 fill-yellow-400" />
-            Enjoying Vectorizer?
+            Enjoying VectorFree?
           </div>
           <button
             className="text-muted-foreground hover:text-foreground transition-colors text-lg leading-none"

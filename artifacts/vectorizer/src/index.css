@@ -86,17 +86,17 @@
   --sidebar: 222 47% 7%;
   --sidebar-foreground: 213 31% 91%;
   --sidebar-border: 216 34% 17%;
-  --sidebar-primary: 250 84% 54%;
+  --sidebar-primary: 15 100% 50%;
   --sidebar-primary-foreground: 210 40% 98%;
   --sidebar-accent: 216 34% 17%;
   --sidebar-accent-foreground: 213 31% 91%;
-  --sidebar-ring: 250 84% 54%;
+  --sidebar-ring: 15 100% 50%;
 
   --popover: 224 71% 4%;
   --popover-foreground: 213 31% 91%;
   --popover-border: 216 34% 17%;
 
-  --primary: 250 84% 54%; /* Electric Indigo */
+  --primary: 15 100% 50%; /* Brand Orange #FF3C00 */
   --primary-foreground: 210 40% 98%;
 
   --secondary: 216 34% 17%;
@@ -112,9 +112,9 @@
   --destructive-foreground: 210 40% 98%;
 
   --input: 216 34% 17%;
-  --ring: 250 84% 54%;
+  --ring: 15 100% 50%;
 
-  --chart-1: 250 84% 54%;
+  --chart-1: 15 100% 50%;
   --chart-2: 280 84% 54%;
   --chart-3: 310 84% 54%;
   --chart-4: 340 84% 54%;

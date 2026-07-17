@@ -1,13 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect width="64" height="64" rx="14" fill="#1e1b4b"/>
-  <!-- wand -->
-  <line x1="18" y1="46" x2="42" y2="22" stroke="#6366f1" stroke-width="3.5" stroke-linecap="round"/>
-  <rect x="38" y="18" width="9" height="9" rx="2" transform="rotate(45 42.5 22.5)" fill="#6366f1"/>
-  <!-- sparkles -->
-  <circle cx="16" cy="20" r="2" fill="#a5b4fc"/>
-  <circle cx="48" cy="44" r="1.5" fill="#a5b4fc"/>
-  <circle cx="50" cy="18" r="1.2" fill="#c7d2fe"/>
-  <circle cx="14" cy="44" r="1" fill="#c7d2fe"/>
-  <!-- bezier curve hint -->
-  <path d="M24 50 Q36 34 50 30" stroke="#818cf8" stroke-width="2" stroke-linecap="round" fill="none" stroke-dasharray="3 3"/>
+  <!-- Dark rounded background -->
+  <rect width="64" height="64" rx="14" fill="#1a1008"/>
+  <!-- Bezier path: main curve -->
+  <path d="M14 50 C20 36 44 28 50 14" stroke="#FF3C00" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <!-- Control handle lines -->
+  <line x1="14" y1="50" x2="22" y2="36" stroke="#FF7A40" stroke-width="1.5" stroke-linecap="round" opacity="0.6"/>
+  <line x1="50" y1="14" x2="42" y2="28" stroke="#FF7A40" stroke-width="1.5" stroke-linecap="round" opacity="0.6"/>
+  <!-- Anchor nodes -->
+  <circle cx="14" cy="50" r="3.5" fill="#FF3C00"/>
+  <circle cx="50" cy="14" r="3.5" fill="#FF3C00"/>
+  <!-- Control point diamonds -->
+  <rect x="19.5" y="33.5" width="5" height="5" rx="1" transform="rotate(45 22 36)" fill="#FFAA00"/>
+  <rect x="39.5" y="25.5" width="5" height="5" rx="1" transform="rotate(45 42 28)" fill="#FFAA00"/>
+  <!-- Sparkle accents -->
+  <circle cx="48" cy="46" r="1.5" fill="#FFAA00" opacity="0.7"/>
+  <circle cx="16" cy="16" r="1.2" fill="#FF3C00" opacity="0.5"/>
+  <circle cx="36" cy="10" r="1" fill="#FFAA00" opacity="0.6"/>
 </svg>

@@ -1,7 +1,7 @@
 import { Helmet } from 'react-helmet-async';
 
-const SITE_URL = (import.meta.env.VITE_SITE_URL as string | undefined) ?? 'https://www.vectorizerapp.com';
-const SITE_NAME = 'Vectorizer';
+const SITE_URL = (import.meta.env.VITE_SITE_URL as string | undefined) ?? 'https://www.vectorfree.app';
+const SITE_NAME = 'VectorFree';
 const DEFAULT_DESCRIPTION =
   'Convert PNG, JPG, GIF, and WEBP images to clean SVG vectors free online. No software needed — upload, trace, download.';
 

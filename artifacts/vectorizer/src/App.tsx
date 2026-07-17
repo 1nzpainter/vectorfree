@@ -18,7 +18,7 @@ const queryClient = new QueryClient({
 const clerkAppearance = {
   baseTheme: dark,
   variables: {
-    colorPrimary: '#6366f1',
+    colorPrimary: '#FF3C00',
     colorBackground: '#0d0d14',
     colorInputBackground: '#1a1a2e',
     colorInputText: '#e4e4f0',
@@ -30,7 +30,7 @@ const clerkAppearance = {
   },
   elements: {
     card: 'shadow-2xl',
-    formButtonPrimary: 'bg-indigo-600 hover:bg-indigo-700',
+    formButtonPrimary: 'bg-orange-600 hover:bg-orange-700',
   },
 };
 
