@@ -15,6 +15,7 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { ClerkProvider } from '@clerk/clerk-expo';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import Constants from 'expo-constants';
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
@@ -36,7 +37,13 @@ const tokenCache = {
   },
 };
 
-const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ?? '';
+// In production EAS bundles, EXPO_PUBLIC_* vars must be present at build time.
+// Reading from Constants.expoConfig.extra (injected by app.config.js) ensures
+// the key is baked into the JS bundle during EAS builds.
+const publishableKey =
+  (Constants.expoConfig?.extra?.clerkPublishableKey as string) ||
+  process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ||
+  '';
 
 function RootLayoutNav() {
   return (
