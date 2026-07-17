@@ -73,6 +73,38 @@ router.post('/contact', requireAuth, async (req: any, res): Promise<void> => {
       `,
     });
 
+    // Send acknowledgement to the user
+    await brevo.transactionalEmails.sendTransacEmail({
+      sender: { name: 'VectorFree Support', email: 'noreply@vectorfree.app' },
+      to: [{ email: userEmail, name: userName }],
+      replyTo: { email: 'richard@mypaintingclub.com', name: 'VectorFree Support' },
+      subject: `Re: ${subject}`,
+      textContent: [
+        `Hi ${userName},`,
+        '',
+        'Thanks for reaching out! We\'ve received your message and will get back to you within 1–2 business days.',
+        '',
+        'Here\'s a copy of what you sent:',
+        '',
+        `Subject: ${subject}`,
+        '',
+        message,
+        '',
+        '— The VectorFree Team',
+      ].join('\n'),
+      htmlContent: `
+        <p>Hi ${escapeHtml(userName)},</p>
+        <p>Thanks for reaching out! We've received your message and will get back to you within 1–2 business days.</p>
+        <p>Here's a copy of what you sent:</p>
+        <hr/>
+        <p><strong>Subject:</strong> ${escapeHtml(subject)}</p>
+        <br/>
+        <p>${escapeHtml(message).replace(/\n/g, '<br/>')}</p>
+        <hr/>
+        <p>— The VectorFree Team</p>
+      `,
+    });
+
     res.json({ ok: true });
   } catch (err) {
     req.log?.error({ err }, 'help/contact error');
