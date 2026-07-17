@@ -40,6 +40,9 @@
   --color-destructive-foreground: hsl(var(--destructive-foreground));
   --color-destructive-border: var(--destructive-border);
 
+  --color-success: hsl(var(--success));
+  --color-success-foreground: hsl(var(--success-foreground));
+
   --color-chart-1: hsl(var(--chart-1));
   --color-chart-2: hsl(var(--chart-2));
   --color-chart-3: hsl(var(--chart-3));
@@ -110,6 +113,9 @@
 
   --destructive: 0 84% 60%;
   --destructive-foreground: 210 40% 98%;
+
+  --success: 152 69% 46%; /* Emerald green */
+  --success-foreground: 210 40% 98%;
 
   --input: 216 34% 17%;
   --ring: 33 100% 50%;

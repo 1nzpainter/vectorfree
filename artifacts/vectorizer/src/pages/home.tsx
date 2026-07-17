@@ -418,12 +418,12 @@ export function Home() {
       </header>
 
       {waitingForPayment !== null && !paymentSuccess && (
-        <div className="w-full bg-orange-500/10 border-b border-orange-500/20 text-orange-300 text-sm text-center py-2.5 px-4">
+        <div className="w-full bg-primary/10 border-b border-primary/20 text-primary text-sm text-center py-2.5 px-4">
           ⏳ Payment received — confirming token credit…
         </div>
       )}
       {paymentSuccess && (
-        <div className="w-full bg-emerald-500/10 border-b border-emerald-500/20 text-emerald-400 text-sm text-center py-2.5 px-4">
+        <div className="w-full bg-success/10 border-b border-success/20 text-success text-sm text-center py-2.5 px-4">
           ✅ Tokens confirmed — your balance has been updated.
         </div>
       )}
