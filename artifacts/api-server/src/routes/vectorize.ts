@@ -89,6 +89,38 @@ async function traceGrayscale(img: Jimp, detail: Detail, smoothingLevel: number,
   );
 }
 
+/**
+ * Morphological dilation — expands black (foreground) pixels outward by 1px.
+ * Applied to each colour mask so adjacent regions overlap by ~1px, sealing
+ * the hairline gaps that potrace leaves between independently-traced layers.
+ */
+function dilate1px(src: Jimp): Jimp {
+  const w = src.getWidth();
+  const h = src.getHeight();
+  const srcData = src.bitmap.data;
+  const out = src.clone();
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const idx = (y * w + x) * 4;
+      if (srcData[idx] < 128) continue; // already black foreground
+      // If any 4-connected neighbour is black, make this pixel black too
+      const neighbors = [
+        x > 0     ? (y * w + x - 1) * 4 : -1,
+        x < w - 1 ? (y * w + x + 1) * 4 : -1,
+        y > 0     ? ((y - 1) * w + x) * 4 : -1,
+        y < h - 1 ? ((y + 1) * w + x) * 4 : -1,
+      ];
+      for (const nIdx of neighbors) {
+        if (nIdx >= 0 && srcData[nIdx] < 128) {
+          out.setPixelColor(0x000000ff, x, y);
+          break;
+        }
+      }
+    }
+  }
+  return out;
+}
+
 async function traceColor(img: Jimp, detail: Detail, smoothingLevel: number, colorCount: number): Promise<string> {
   const w = img.getWidth();
   const h = img.getHeight();
@@ -135,16 +167,16 @@ async function traceColor(img: Jimp, detail: Detail, smoothingLevel: number, col
         }
       });
 
-      const maskBuf = await mask.getBufferAsync(Jimp.MIME_PNG);
+      // Dilate the mask 1px so adjacent colour regions overlap slightly,
+      // sealing the hairline gaps potrace leaves between independently-traced layers.
+      const maskBuf = await dilate1px(mask).getBufferAsync(Jimp.MIME_PNG);
       const svg = await new Promise<string>((res, rej) =>
         potrace.trace(maskBuf, { ...opts, color: hexColor(r, g, b) }, (err: Error | null, s: string) =>
           err ? rej(err) : res(s)
         )
       );
-      // stroke matching the fill, painted behind it (paint-order), closes the
-      // hairline gaps that appear between adjacent potrace regions.
       return extractPaths(svg)
-        ? `<g fill="${hexColor(r, g, b)}" stroke="${hexColor(r, g, b)}" stroke-width="1.5" paint-order="stroke fill">${extractPaths(svg)}</g>`
+        ? `<g fill="${hexColor(r, g, b)}">${extractPaths(svg)}</g>`
         : "";
     }));
     layerResults.push(...batchResults);
