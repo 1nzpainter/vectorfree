@@ -39,6 +39,8 @@ const clerkAppearance = {
     formFieldLabel: '!text-gray-300',
     footerActionText: '!text-gray-400',
     identityPreviewText: '!text-white',
+    badge: '!hidden',
+    devBrowser: '!hidden',
   },
 };
 
