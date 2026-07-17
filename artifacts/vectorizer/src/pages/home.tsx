@@ -480,14 +480,24 @@ export function Home() {
               >
                 <div 
                   className="border-2 border-dashed border-muted-foreground/30 rounded-xl p-12 flex flex-col items-center justify-center bg-card hover:bg-accent/50 hover:border-primary/50 transition-colors cursor-pointer group"
+                  role="button"
+                  tabIndex={0}
+                  aria-label="Upload image"
                   onDragOver={onDragOver}
                   onDrop={onDrop}
                   onClick={() => fileInputRef.current?.click()}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      fileInputRef.current?.click();
+                    }
+                  }}
                 >
                   <input 
                     type="file" 
                     ref={fileInputRef} 
                     className="hidden" 
+                    aria-label="Upload image"
                     accept="image/png, image/jpeg, image/gif, image/webp"
                     onChange={(e) => {
                       if (e.target.files?.[0]) handleFileSelect(e.target.files[0]);
