@@ -123,8 +123,14 @@ export function Home() {
     return undefined;
   }, [tokenBalance, waitingForPayment]);
 
-  const handleGatedDownload = useCallback(async (downloadFn: () => void) => {
-    if (!isSignedIn) { setLocation('/sign-in'); return; }
+  const handleGatedDownload = useCallback(async (downloadFn: () => void, svgString?: string, filename?: string) => {
+    if (!isSignedIn) {
+      if (svgString && filename) {
+        sessionStorage.setItem('pendingDownload', JSON.stringify({ svgString, filename }));
+      }
+      setLocation('/sign-in');
+      return;
+    }
     setIsSpending(true);
     try {
       const res = await spendToken();
@@ -213,6 +219,20 @@ export function Home() {
     setAppState('processing');
     await vectorize(file, options);
   };
+
+  // Auto-download pending SVG after sign-in redirect
+  useEffect(() => {
+    if (!isSignedIn) return;
+    const raw = sessionStorage.getItem('pendingDownload');
+    if (!raw) return;
+    sessionStorage.removeItem('pendingDownload');
+    try {
+      const { svgString, filename } = JSON.parse(raw) as { svgString: string; filename: string };
+      if (svgString && filename) {
+        handleGatedDownload(() => downloadSvg(svgString, filename));
+      }
+    } catch { /* ignore malformed entry */ }
+  }, [isSignedIn]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Sync state transitions with hook results
   useEffect(() => {
@@ -805,7 +825,7 @@ export function Home() {
                     <Button
                       size="lg"
                       className="flex-1 sm:flex-none sm:min-w-[180px] text-base font-semibold rounded-r-none border-r border-primary-border/40"
-                      onClick={() => handleGatedDownload(() => downloadSvg(svgInverted ? svgWithInvert(result.svgString) : result.svgString, result.originalFile.name))}
+                      onClick={() => { const svg = svgInverted ? svgWithInvert(result.svgString) : result.svgString; handleGatedDownload(() => downloadSvg(svg, result.originalFile.name), svg, result.originalFile.name); }}
                       disabled={isSpending}
                     >
                       {isSpending
@@ -820,7 +840,7 @@ export function Home() {
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" className="w-52">
-                        <DropdownMenuItem onClick={() => handleGatedDownload(() => downloadSvg(svgInverted ? svgWithInvert(result.svgString) : result.svgString, result.originalFile.name))}>
+                        <DropdownMenuItem onClick={() => { const svg = svgInverted ? svgWithInvert(result.svgString) : result.svgString; handleGatedDownload(() => downloadSvg(svg, result.originalFile.name), svg, result.originalFile.name); }}>
                           <FileDown className="w-4 h-4 mr-2" />
                           Download .svg file
                         </DropdownMenuItem>
