@@ -5,6 +5,7 @@ import { Route, Switch, Router as WouterRouter, useLocation } from 'wouter';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { HelmetProvider } from 'react-helmet-async';
 import { Toaster } from '@/components/ui/toaster';
+import { useEffect } from 'react';
 import NotFound from '@/pages/not-found';
 import { Home } from '@/pages/home';
 import { SignInPage } from '@/pages/sign-in';
@@ -39,8 +40,8 @@ const clerkAppearance = {
     formFieldLabel: '!text-gray-300',
     footerActionText: '!text-gray-400',
     identityPreviewText: '!text-white',
-    badge: '!hidden',
-    devBrowser: '!hidden',
+    badge: { display: 'none' },
+    devBrowser: { display: 'none' },
   },
 };
 
@@ -91,6 +92,25 @@ function Router() {
   );
 }
 
+function HideClerkDevBadge() {
+  useEffect(() => {
+    const hide = () => {
+      document.querySelectorAll<HTMLElement>('*').forEach((el) => {
+        if (!el.children.length && el.textContent?.trim() === 'Development mode') {
+          let node: HTMLElement | null = el;
+          while (node && !node.className?.toString().includes('cl-')) node = node.parentElement;
+          if (node) node.style.setProperty('display', 'none', 'important');
+        }
+      });
+    };
+    const observer = new MutationObserver(hide);
+    observer.observe(document.body, { childList: true, subtree: true });
+    hide();
+    return () => observer.disconnect();
+  }, []);
+  return null;
+}
+
 function App() {
   return (
     <HelmetProvider>
@@ -98,6 +118,7 @@ function App() {
         <WouterRouter base={basePath}>
           <ClerkProviderWithLocation>
             <QueryClientProvider client={queryClient}>
+              <HideClerkDevBadge />
               <Router />
               <Toaster />
             </QueryClientProvider>
