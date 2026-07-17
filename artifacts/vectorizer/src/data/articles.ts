@@ -8,6 +8,7 @@ export interface Article {
   title: string;
   metaDescription: string;
   publishDate: string; // ISO 8601
+  updatedDate?: string; // ISO 8601 — set when the article is meaningfully revised
   excerpt: string;
   sections: ArticleSection[];
   relatedSlugs?: string[];
@@ -20,6 +21,7 @@ export const articles: Article[] = [
     metaDescription:
       'Convert PNG images to SVG vector format for free in seconds. No software needed — upload your image, adjust settings, and download a clean SVG.',
     publishDate: '2025-03-15',
+    updatedDate: '2025-06-10',
     excerpt:
       'Converting a PNG to SVG used to require expensive design software. Today you can do it in seconds, right in your browser. Here is exactly how.',
     relatedSlugs: ['what-is-image-vectorization', 'how-to-vectorize-a-logo', 'svg-vs-png-for-logos'],

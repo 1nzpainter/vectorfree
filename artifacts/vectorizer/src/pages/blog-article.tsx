@@ -33,7 +33,7 @@ export function BlogArticlePage() {
     description: article.metaDescription,
     url: canonicalUrl,
     datePublished: article.publishDate,
-    dateModified: article.publishDate,
+    dateModified: article.updatedDate ?? article.publishDate,
     author: {
       '@type': 'Organization',
       name: 'VectorFree',

@@ -363,6 +363,29 @@ export function Home() {
   const homeSeoJsonLd = [
     {
       '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'WebSite',
+          '@id': `${siteUrl}/#website`,
+          name: 'VectorFree',
+          url: siteUrl,
+          potentialAction: {
+            '@type': 'SearchAction',
+            target: { '@type': 'EntryPoint', urlTemplate: `${siteUrl}/blog?q={search_term_string}` },
+            'query-input': 'required name=search_term_string',
+          },
+        },
+        {
+          '@type': 'Organization',
+          '@id': `${siteUrl}/#organization`,
+          name: 'VectorFree',
+          url: siteUrl,
+          logo: { '@type': 'ImageObject', url: `${siteUrl}/logo.svg` },
+        },
+      ],
+    },
+    {
+      '@context': 'https://schema.org',
       '@type': 'SoftwareApplication',
       name: 'VectorFree',
       applicationCategory: 'GraphicsApplication',

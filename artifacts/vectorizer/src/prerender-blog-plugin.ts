@@ -31,6 +31,7 @@ interface Article {
   title: string;
   metaDescription: string;
   publishDate: string;
+  updatedDate?: string; // ISO 8601 — set when the article is meaningfully revised
   excerpt: string;
   sections: ArticleSection[];
   relatedSlugs?: string[];
@@ -144,7 +145,7 @@ function buildArticleHtml(article: Article, assetTags: string, basePath: string)
     description: article.metaDescription,
     url: canonicalUrl,
     datePublished: article.publishDate,
-    dateModified: article.publishDate,
+    dateModified: article.updatedDate ?? article.publishDate,
     author: { '@type': 'Organization', name: SITE_NAME, url: SITE_URL },
     publisher: { '@type': 'Organization', name: SITE_NAME, url: SITE_URL },
     mainEntityOfPage: { '@type': 'WebPage', '@id': canonicalUrl },
@@ -186,6 +187,7 @@ function buildArticleHtml(article: Article, assetTags: string, basePath: string)
     <meta property="og:url" content="${canonicalUrl}" />
     <meta property="og:site_name" content="${SITE_NAME}" />
     <meta property="article:published_time" content="${escapeHtml(article.publishDate)}" />
+    <meta property="article:modified_time" content="${escapeHtml(article.updatedDate ?? article.publishDate)}" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="${escapeHtml(article.title)}" />
     <meta name="twitter:description" content="${escapeHtml(article.metaDescription)}" />
@@ -201,7 +203,7 @@ function buildArticleHtml(article: Article, assetTags: string, basePath: string)
         <a href="${basePath}/blog">← All articles</a>
       </header>
       <article>
-        <a href="${basePath}/blog">Vectorizer Blog</a>
+        <a href="${basePath}/blog">${SITE_NAME} Blog</a>
         <h1>${escapeHtml(article.title)}</h1>
         <p>${escapeHtml(article.excerpt)}</p>
         <time datetime="${escapeHtml(article.publishDate)}">${formatDate(article.publishDate)}</time>
