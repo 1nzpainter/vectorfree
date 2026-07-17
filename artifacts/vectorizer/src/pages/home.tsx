@@ -364,7 +364,7 @@ export function Home() {
     {
       '@context': 'https://schema.org',
       '@type': 'SoftwareApplication',
-      name: 'Vectorizer',
+      name: 'VectorFree',
       applicationCategory: 'GraphicsApplication',
       operatingSystem: 'Web',
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },

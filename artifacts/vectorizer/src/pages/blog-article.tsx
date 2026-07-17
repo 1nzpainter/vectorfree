@@ -36,12 +36,12 @@ export function BlogArticlePage() {
     dateModified: article.publishDate,
     author: {
       '@type': 'Organization',
-      name: 'Vectorizer',
+      name: 'VectorFree',
       url: SITE_URL,
     },
     publisher: {
       '@type': 'Organization',
-      name: 'Vectorizer',
+      name: 'VectorFree',
       url: SITE_URL,
     },
     mainEntityOfPage: {
@@ -80,7 +80,7 @@ export function BlogArticlePage() {
         <div className="flex h-14 items-center justify-between px-4 md:px-8 max-w-3xl mx-auto w-full">
           <Link href={`${BASE}/`} className="flex items-center gap-2.5 hover:opacity-80 transition-opacity">
             <img src="/logo.svg" alt="" className="w-7 h-7" />
-            <span className="font-semibold text-foreground">Vectorizer</span>
+            <span className="font-semibold text-foreground">VectorFree</span>
           </Link>
           <Link
             href={`${BASE}/blog`}
@@ -100,7 +100,7 @@ export function BlogArticlePage() {
             href={`${BASE}/blog`}
             className="text-xs text-primary font-medium uppercase tracking-wider mb-4 block hover:underline"
           >
-            Vectorizer Blog
+            VectorFree Blog
           </Link>
           <h1 className="text-3xl md:text-4xl font-bold tracking-tight mb-4 text-foreground">
             {article.title}
@@ -154,7 +154,7 @@ export function BlogArticlePage() {
             href={`${BASE}/`}
             className="inline-flex items-center gap-2 bg-primary text-primary-foreground font-semibold px-5 py-2.5 rounded-lg hover:bg-primary/90 transition-colors"
           >
-            Open Vectorizer
+            Open VectorFree
             <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
@@ -184,7 +184,7 @@ export function BlogArticlePage() {
       {/* Footer */}
       <footer className="w-full border-t border-border/40 py-8 mt-auto">
         <div className="max-w-3xl mx-auto px-4 md:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-muted-foreground">
-          <span>© {new Date().getFullYear()} Vectorizer. Free online image to SVG converter.</span>
+          <span>© {new Date().getFullYear()} VectorFree. Free online image to SVG converter.</span>
           <div className="flex gap-6">
             <Link href={`${BASE}/`} className="hover:text-foreground transition-colors">App</Link>
             <Link href={`${BASE}/blog`} className="hover:text-foreground transition-colors">Blog</Link>

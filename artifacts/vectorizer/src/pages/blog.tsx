@@ -10,12 +10,12 @@ export function BlogPage() {
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'Blog',
-    name: 'Vectorizer Blog',
+    name: 'VectorFree Blog',
     description: 'Guides, tips, and explainers about SVG, image vectorization, and vector graphics for designers and developers.',
     url: `${SITE_URL}/blog`,
     publisher: {
       '@type': 'Organization',
-      name: 'Vectorizer',
+      name: 'VectorFree',
       url: SITE_URL,
     },
     blogPost: articles.map((a) => ({
@@ -41,7 +41,7 @@ export function BlogPage() {
         <div className="flex h-14 items-center justify-between px-4 md:px-8 max-w-5xl mx-auto w-full">
           <Link href={`${BASE}/`} className="flex items-center gap-2.5 hover:opacity-80 transition-opacity">
             <img src="/logo.svg" alt="" className="w-7 h-7" />
-            <span className="font-semibold text-foreground">Vectorizer</span>
+            <span className="font-semibold text-foreground">VectorFree</span>
           </Link>
           <Link
             href={`${BASE}/`}
@@ -124,7 +124,7 @@ export function BlogPage() {
       {/* Footer */}
       <footer className="w-full border-t border-border/40 py-8 mt-auto">
         <div className="max-w-3xl mx-auto px-4 md:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-muted-foreground">
-          <span>© {new Date().getFullYear()} Vectorizer. Free online image to SVG converter.</span>
+          <span>© {new Date().getFullYear()} VectorFree. Free online image to SVG converter.</span>
           <div className="flex gap-6">
             <Link href={`${BASE}/`} className="hover:text-foreground transition-colors">App</Link>
             <Link href={`${BASE}/blog`} className="hover:text-foreground transition-colors">Blog</Link>
