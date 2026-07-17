@@ -485,12 +485,6 @@ export function Home() {
                     <span className="px-2 py-1 bg-background rounded-md">WEBP</span>
                   </div>
                 </div>
-                <div className="mt-6 text-center text-sm text-muted-foreground/60 flex items-center justify-center gap-2">
-                  <span className={`w-2 h-2 rounded-full ${isSignedIn ? 'bg-primary/80' : 'bg-muted-foreground/60'}`}></span>
-                  {isSignedIn
-                    ? `${tokenBalance ?? '—'} token${tokenBalance === 1 ? '' : 's'} remaining · 1 token per download`
-                    : 'Sign in to download your vectorized SVGs'}
-                </div>
               </motion.div>
             )}
 
