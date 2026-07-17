@@ -2,6 +2,7 @@ import { Router } from "express";
 import multer from "multer";
 import Jimp from "jimp";
 import potrace from "potrace";
+import sharp from "sharp";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
@@ -165,7 +166,14 @@ router.post("/vectorize", upload.single("image"), async (req, res) => {
     // cost doubles per extra colour layer.
     const colorCount = (detail === "ultra" && palette === "color") ? Math.min(colorCountRaw, 8) : colorCountRaw;
 
-    const img = await Jimp.read(req.file.buffer);
+    // Jimp 0.22 only supports PNG/JPEG/BMP/TIFF/GIF — convert anything else
+    // (WebP, AVIF, etc.) to PNG first using sharp.
+    const JIMP_SUPPORTED = ["image/png", "image/jpeg", "image/bmp", "image/tiff", "image/gif"];
+    const rawBuffer = JIMP_SUPPORTED.includes(req.file.mimetype)
+      ? req.file.buffer
+      : await sharp(req.file.buffer).png().toBuffer();
+
+    const img = await Jimp.read(rawBuffer);
 
     // Color mode is much more expensive (one Potrace call per color), so use a
     // lower resolution cap to keep processing time reasonable.
