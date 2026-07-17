@@ -330,7 +330,33 @@ export function prerenderBlogPlugin(): Plugin {
         this.info(`prerender-blog: wrote blog/${article.slug}/index.html`);
       }
 
-      // ── 6. Clean up temp files ─────────────────────────────────────────
+      // ── 6. Generate sitemap.xml ────────────────────────────────────────
+      const sitemapEntries: string[] = [
+        `  <url>\n    <loc>${SITE_URL}/</loc>\n    <changefreq>weekly</changefreq>\n    <priority>1.0</priority>\n  </url>`,
+        `  <url>\n    <loc>${SITE_URL}/blog</loc>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>`,
+        ...articles.map((a) => {
+          const lastmod = a.updatedDate ?? a.publishDate;
+          return (
+            `  <url>\n` +
+            `    <loc>${SITE_URL}/blog/${a.slug}</loc>\n` +
+            `    <changefreq>monthly</changefreq>\n` +
+            `    <priority>0.7</priority>\n` +
+            `    <lastmod>${lastmod}</lastmod>\n` +
+            `  </url>`
+          );
+        }),
+      ];
+
+      const sitemapXml =
+        `<?xml version="1.0" encoding="UTF-8"?>\n` +
+        `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
+        sitemapEntries.join('\n') +
+        `\n</urlset>\n`;
+
+      fs.writeFileSync(path.join(outDir, 'sitemap.xml'), sitemapXml, 'utf-8');
+      this.info(`prerender-blog: wrote sitemap.xml (${articles.length} articles)`);
+
+      // ── 7. Clean up temp files ─────────────────────────────────────────
       fs.rmSync(tmpDir, { recursive: true, force: true });
     },
   };
