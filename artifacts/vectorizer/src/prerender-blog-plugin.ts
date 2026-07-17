@@ -1,0 +1,281 @@
+/**
+ * Vite plugin: pre-render /blog and /blog/:slug routes to static HTML.
+ *
+ * Why: The app is a React SPA, so crawlers that don't execute JavaScript
+ * see an empty <div id="root">. This plugin writes full HTML files for
+ * every article route so AI answer engines (ChatGPT, Perplexity, etc.)
+ * and regular crawlers can index the article text without needing JS.
+ *
+ * How: During writeBundle, we compile articles.ts with esbuild (already a
+ * Vite dependency), import the compiled module to get article data, then
+ * write one HTML file per route into the dist output directory. The app
+ * still uses createRoot (not hydrateRoot), so React simply replaces the
+ * pre-rendered content when JS loads — no hydration mismatch.
+ */
+
+import path from 'path';
+import fs from 'fs';
+import os from 'os';
+import { transformWithEsbuild, type Plugin } from 'vite';
+
+const SITE_URL = process.env.VITE_SITE_URL ?? 'https://www.vectorfree.app';
+const SITE_NAME = 'VectorFree';
+
+interface ArticleSection {
+  question: string;
+  answer: string;
+}
+
+interface Article {
+  slug: string;
+  title: string;
+  metaDescription: string;
+  publishDate: string;
+  excerpt: string;
+  sections: ArticleSection[];
+  relatedSlugs?: string[];
+}
+
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#x27;');
+}
+
+function formatDate(iso: string): string {
+  return new Date(iso).toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+}
+
+/** Extract <script> and <link rel="stylesheet"> tags from the built index.html */
+function extractAssetTags(indexHtml: string): string {
+  const tags: string[] = [];
+  // stylesheet links
+  const linkRe = /<link[^>]+rel="stylesheet"[^>]*>/g;
+  for (const m of indexHtml.matchAll(linkRe)) tags.push(m[0]);
+  // module preload links
+  const preloadRe = /<link[^>]+rel="modulepreload"[^>]*>/g;
+  for (const m of indexHtml.matchAll(preloadRe)) tags.push(m[0]);
+  // script tags
+  const scriptRe = /<script[^>]*src="[^"]*"[^>]*><\/script>/g;
+  for (const m of indexHtml.matchAll(scriptRe)) tags.push(m[0]);
+  return tags.join('\n    ');
+}
+
+function buildBlogListHtml(articles: Article[], assetTags: string, basePath: string): string {
+  const canonicalUrl = `${SITE_URL}/blog`;
+
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Blog',
+    name: `${SITE_NAME} Blog`,
+    description:
+      'Guides, tips, and explainers about SVG, image vectorization, and vector graphics for designers and developers.',
+    url: canonicalUrl,
+    publisher: { '@type': 'Organization', name: SITE_NAME, url: SITE_URL },
+    blogPost: articles.map((a) => ({
+      '@type': 'BlogPosting',
+      headline: a.title,
+      description: a.metaDescription,
+      url: `${SITE_URL}/blog/${a.slug}`,
+      datePublished: a.publishDate,
+    })),
+  };
+
+  const articleItems = articles
+    .map(
+      (a) => `
+        <article>
+          <time datetime="${escapeHtml(a.publishDate)}">${formatDate(a.publishDate)}</time>
+          <h2><a href="${basePath}/blog/${escapeHtml(a.slug)}">${escapeHtml(a.title)}</a></h2>
+          <p>${escapeHtml(a.excerpt)}</p>
+        </article>`,
+    )
+    .join('');
+
+  return `<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+    <title>Blog — SVG, Vectorization &amp; Image Conversion Guides | ${SITE_NAME}</title>
+    <meta name="description" content="Practical guides on converting images to SVG, vectorizing logos, understanding vector formats, and getting the most out of your graphic design workflow." />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="${canonicalUrl}" />
+    <link rel="alternate" hreflang="en" href="${canonicalUrl}" />
+    <meta property="og:title" content="Blog — SVG &amp; Vectorization Guides | ${SITE_NAME}" />
+    <meta property="og:description" content="Practical guides on converting images to SVG, vectorizing logos, and understanding vector formats." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="${canonicalUrl}" />
+    <meta property="og:site_name" content="${SITE_NAME}" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">${JSON.stringify(jsonLd)}</script>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    ${assetTags}
+  </head>
+  <body>
+    <div id="root"><main>
+      <header>
+        <a href="${basePath}/">${SITE_NAME}</a>
+      </header>
+      <h1>SVG &amp; Vectorization Guides</h1>
+      <p>Practical answers to the most common questions about converting images to SVG, working with vector files, and getting clean results every time.</p>
+      <section>${articleItems}
+      </section>
+    </main></div>
+    <noscript>Enable JavaScript to use the full interactive app.</noscript>
+  </body>
+</html>`;
+}
+
+function buildArticleHtml(article: Article, assetTags: string, basePath: string): string {
+  const canonicalUrl = `${SITE_URL}/blog/${article.slug}`;
+
+  const articleLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: article.title,
+    description: article.metaDescription,
+    url: canonicalUrl,
+    datePublished: article.publishDate,
+    dateModified: article.publishDate,
+    author: { '@type': 'Organization', name: SITE_NAME, url: SITE_URL },
+    publisher: { '@type': 'Organization', name: SITE_NAME, url: SITE_URL },
+    mainEntityOfPage: { '@type': 'WebPage', '@id': canonicalUrl },
+  };
+
+  const faqLd = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: article.sections.map((s) => ({
+      '@type': 'Question',
+      name: s.question,
+      acceptedAnswer: { '@type': 'Answer', text: s.answer },
+    })),
+  };
+
+  const sections = article.sections
+    .map(
+      (s) => `
+        <section>
+          <h2>${escapeHtml(s.question)}</h2>
+          <p>${escapeHtml(s.answer)}</p>
+        </section>`,
+    )
+    .join('');
+
+  return `<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+    <title>${escapeHtml(article.title)} | ${SITE_NAME}</title>
+    <meta name="description" content="${escapeHtml(article.metaDescription)}" />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="${canonicalUrl}" />
+    <link rel="alternate" hreflang="en" href="${canonicalUrl}" />
+    <meta property="og:title" content="${escapeHtml(article.title)}" />
+    <meta property="og:description" content="${escapeHtml(article.metaDescription)}" />
+    <meta property="og:type" content="article" />
+    <meta property="og:url" content="${canonicalUrl}" />
+    <meta property="og:site_name" content="${SITE_NAME}" />
+    <meta property="article:published_time" content="${escapeHtml(article.publishDate)}" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="${escapeHtml(article.title)}" />
+    <meta name="twitter:description" content="${escapeHtml(article.metaDescription)}" />
+    <script type="application/ld+json">${JSON.stringify(articleLd)}</script>
+    <script type="application/ld+json">${JSON.stringify(faqLd)}</script>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    ${assetTags}
+  </head>
+  <body>
+    <div id="root"><main>
+      <header>
+        <a href="${basePath}/">${SITE_NAME}</a>
+        <a href="${basePath}/blog">← All articles</a>
+      </header>
+      <article>
+        <a href="${basePath}/blog">Vectorizer Blog</a>
+        <h1>${escapeHtml(article.title)}</h1>
+        <p>${escapeHtml(article.excerpt)}</p>
+        <time datetime="${escapeHtml(article.publishDate)}">${formatDate(article.publishDate)}</time>
+        ${sections}
+      </article>
+    </main></div>
+    <noscript>Enable JavaScript to use the full interactive app.</noscript>
+  </body>
+</html>`;
+}
+
+export function prerenderBlogPlugin(): Plugin {
+  let outDir: string;
+  let basePath: string;
+
+  return {
+    name: 'prerender-blog',
+    apply: 'build',
+
+    configResolved(config) {
+      outDir = config.build.outDir;
+      // base is like "/vectorizer/" — strip trailing slash for href use
+      basePath = (config.base ?? '/').replace(/\/$/, '');
+    },
+
+    async writeBundle() {
+      // ── 1. Transpile articles.ts to ESM using Vite's esbuild wrapper ─────
+      // Using transformWithEsbuild (not regex) so type annotations are stripped
+      // by a proper parser — string literals containing ": word" are untouched.
+      const articlesTs = path.resolve(import.meta.dirname, 'data/articles.ts');
+      const raw = fs.readFileSync(articlesTs, 'utf-8');
+
+      const { code: js } = await transformWithEsbuild(raw, articlesTs, {
+        loader: 'ts',
+        format: 'esm',
+        target: 'node18',
+      });
+
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'prerender-'));
+      const tmpFile = path.join(tmpDir, 'articles.mjs');
+      fs.writeFileSync(tmpFile, js, 'utf-8');
+
+      // ── 2. Import the compiled module ─────────────────────────────────
+      const { articles } = (await import(tmpFile)) as { articles: Article[] };
+
+      // ── 3. Read the built index.html for asset tags ───────────────────
+      const indexHtmlPath = path.join(outDir, 'index.html');
+      const indexHtml = fs.readFileSync(indexHtmlPath, 'utf-8');
+      const assetTags = extractAssetTags(indexHtml);
+
+      // ── 4. Write /blog/index.html ──────────────────────────────────────
+      const blogDir = path.join(outDir, 'blog');
+      fs.mkdirSync(blogDir, { recursive: true });
+      fs.writeFileSync(
+        path.join(blogDir, 'index.html'),
+        buildBlogListHtml(articles, assetTags, basePath),
+        'utf-8',
+      );
+      this.info(`prerender-blog: wrote blog/index.html`);
+
+      // ── 5. Write /blog/[slug]/index.html for each article ─────────────
+      for (const article of articles) {
+        const slugDir = path.join(blogDir, article.slug);
+        fs.mkdirSync(slugDir, { recursive: true });
+        fs.writeFileSync(
+          path.join(slugDir, 'index.html'),
+          buildArticleHtml(article, assetTags, basePath),
+          'utf-8',
+        );
+        this.info(`prerender-blog: wrote blog/${article.slug}/index.html`);
+      }
+
+      // ── 6. Clean up temp files ─────────────────────────────────────────
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    },
+  };
+}
