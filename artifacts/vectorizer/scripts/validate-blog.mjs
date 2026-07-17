@@ -1,11 +1,15 @@
 #!/usr/bin/env node
 /**
  * Post-build validation: confirms that the prerender-blog Vite plugin wrote
- * all expected static HTML files into dist/public/.
+ * all expected static HTML files and the sitemap into dist/public/.
  *
  * Checks performed:
- *   1. dist/public/blog/index.html exists and contains at least one article link.
- *   2. For every slug in src/data/articles.ts:
+ *   1. dist/public/sitemap.xml exists and contains at least as many <url>
+ *      entries as there are articles in src/data/articles.ts (plus 2 for the
+ *      homepage and /blog listing).
+ *   2. dist/public/sitemap.xml contains a <loc> entry for every article slug.
+ *   3. dist/public/blog/index.html exists and contains at least one article link.
+ *   4. For every slug in src/data/articles.ts:
  *        - dist/public/blog/<slug>/index.html exists
  *        - The file contains a <h1> whose text matches the article's title
  *
@@ -54,6 +58,36 @@ function readFile(filePath) {
     return fs.readFileSync(filePath, 'utf-8');
   } catch {
     return null;
+  }
+}
+
+// Check sitemap.xml
+const sitemapPath = path.join(DIST, 'sitemap.xml');
+const sitemapXml = readFile(sitemapPath);
+
+if (!sitemapXml) {
+  failures.push('MISSING  dist/public/sitemap.xml');
+} else {
+  // Count <url> elements in the sitemap
+  const urlMatches = sitemapXml.match(/<url>/g);
+  const urlCount = urlMatches ? urlMatches.length : 0;
+  // Expected: 1 (homepage) + 1 (/blog listing) + one per article
+  const expectedMinUrls = 2 + articles.length;
+
+  if (urlCount < expectedMinUrls) {
+    failures.push(
+      `INCOMPLETE dist/public/sitemap.xml — found ${urlCount} <url> entries, ` +
+        `expected at least ${expectedMinUrls} (2 static + ${articles.length} articles)`,
+    );
+  }
+
+  // Verify every article slug has a <loc> entry
+  for (const article of articles) {
+    if (!sitemapXml.includes(`/blog/${article.slug}`)) {
+      failures.push(
+        `MISSING ENTRY  sitemap.xml has no <loc> for /blog/${article.slug}`,
+      );
+    }
   }
 }
 
@@ -110,7 +144,8 @@ for (const article of articles) {
 
 // ── 3. Report ─────────────────────────────────────────────────────────────────
 
-const total = 1 + articles.length; // blog index + one file per article
+// sitemap (1) + blog index (1) + one HTML file per article
+const total = 2 + articles.length;
 const passed = total - failures.length;
 
 if (failures.length === 0) {
