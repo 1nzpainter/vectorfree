@@ -37,7 +37,7 @@ router.post('/spend-token', requireAuth, async (req: any, res): Promise<void> =>
       [user] = await db.insert(users).values({ clerkUserId: userId }).returning();
     }
     if (user.tokenBalance <= 0) {
-      res.json({ ok: false, requiresPurchase: true }); return;
+      res.status(402).json({ ok: false, requiresPurchase: true }); return;
     }
     await db.update(users)
       .set({ tokenBalance: sql`${users.tokenBalance} - 1` })
