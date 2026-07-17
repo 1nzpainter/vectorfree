@@ -1016,7 +1016,7 @@ export function Home() {
             </div>
           </div>
           <div className="mt-8 pt-6 border-t border-border/40 text-xs text-muted-foreground/60 flex flex-col sm:flex-row items-center justify-between gap-2">
-            <span>© {new Date().getFullYear()} Vectorizer. Free online image to SVG converter.</span>
+            <span>© {new Date().getFullYear()} VectorFree. Free online image to SVG converter.</span>
             <span>Powered by Potrace · No data stored · SVGs downloaded instantly</span>
           </div>
         </div>
