@@ -15,27 +15,17 @@
 
 import path from 'path';
 import fs from 'fs';
+import fsPromises from 'node:fs/promises';
 import os from 'os';
-import { transformWithEsbuild, type Plugin } from 'vite';
+import { transformWithEsbuild, type Plugin, type ViteDevServer } from 'vite';
+import { injectArticleMetadata, injectBlogListingMetadata } from './prerender-blog';
+import type { Article } from './data/articles';
 
-const SITE_URL = process.env.VITE_SITE_URL ?? 'https://www.vectorfree.app';
+// Single source of truth for the production URL — keeps canonical tags and OG
+// metadata consistent between dev-middleware output and build-time HTML files.
+const SITE_URL = process.env.VITE_SITE_URL ?? 'https://vector.free';
 const SITE_NAME = 'VectorFree';
 
-interface ArticleSection {
-  question: string;
-  answer: string;
-}
-
-interface Article {
-  slug: string;
-  title: string;
-  metaDescription: string;
-  publishDate: string;
-  updatedDate?: string; // ISO 8601 — set when the article is meaningfully revised
-  excerpt: string;
-  sections: ArticleSection[];
-  relatedSlugs?: string[];
-}
 
 function escapeHtml(str: string): string {
   return str
@@ -217,16 +207,80 @@ function buildArticleHtml(article: Article, assetTags: string, basePath: string)
 
 export function prerenderBlogPlugin(): Plugin {
   let outDir: string;
-  let basePath: string;
+  let resolvedBase: string;
 
   return {
     name: 'prerender-blog',
-    apply: 'build',
 
     configResolved(config) {
       outDir = config.build.outDir;
       // base is like "/vectorizer/" — strip trailing slash for href use
-      basePath = (config.base ?? '/').replace(/\/$/, '');
+      resolvedBase = (config.base ?? '/').replace(/\/$/, '');
+    },
+
+    // ── Dev-server middleware ──────────────────────────────────────────────
+    // Intercepts /blog and /blog/:slug in dev mode and returns pre-rendered
+    // HTML so social preview bots and AI crawlers see full metadata + content.
+    configureServer(server: ViteDevServer) {
+      server.middlewares.use(async (req, res, next) => {
+        try {
+          const url = (req.url ?? '/').split('?')[0];
+          const base = resolvedBase;
+          const localUrl =
+            base && url.startsWith(base) ? url.slice(base.length) || '/' : url;
+
+          let articleSlug: string | null = null;
+          let isBlogListing = false;
+
+          if (localUrl === '/blog' || localUrl === '/blog/') {
+            isBlogListing = true;
+          } else {
+            const m = localUrl.match(/^\/blog\/([^/]+?)\/?$/);
+            if (m) articleSlug = m[1];
+          }
+
+          if (!isBlogListing && !articleSlug) return next();
+
+          // Compile articles.ts at runtime so we don't need to import it statically
+          const articlesTs = path.resolve(import.meta.dirname, 'data/articles.ts');
+          const raw = await fsPromises.readFile(articlesTs, 'utf-8');
+          const { code: js } = await transformWithEsbuild(raw, articlesTs, {
+            loader: 'ts',
+            format: 'esm',
+            target: 'node18',
+          });
+          const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'prerender-dev-'));
+          const tmpFile = path.join(tmpDir, 'articles.mjs');
+          fs.writeFileSync(tmpFile, js, 'utf-8');
+          // The dynamic import produces a runtime-typed module; cast via unknown
+          // to Article[] which is structurally compatible with the data shape.
+          const { articles } = (await import(tmpFile)) as unknown as {
+            articles: Article[];
+          };
+          fs.rmSync(tmpDir, { recursive: true, force: true });
+
+          // Read and Vite-transform index.html (adds HMR, resolves @/, etc.)
+          const rawHtml = await fsPromises.readFile(
+            path.resolve(import.meta.dirname, '..', 'index.html'),
+            'utf-8',
+          );
+          const transformed = await server.transformIndexHtml(url, rawHtml);
+
+          let finalHtml: string;
+          if (isBlogListing) {
+            finalHtml = injectBlogListingMetadata(transformed, articles);
+          } else {
+            const article = articles.find((a) => a.slug === articleSlug);
+            if (!article) return next();
+            finalHtml = injectArticleMetadata(transformed, article);
+          }
+
+          res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+          res.end(finalHtml);
+        } catch (err) {
+          next(err);
+        }
+      });
     },
 
     async writeBundle() {
@@ -259,7 +313,7 @@ export function prerenderBlogPlugin(): Plugin {
       fs.mkdirSync(blogDir, { recursive: true });
       fs.writeFileSync(
         path.join(blogDir, 'index.html'),
-        buildBlogListHtml(articles, assetTags, basePath),
+        buildBlogListHtml(articles, assetTags, resolvedBase),
         'utf-8',
       );
       this.info(`prerender-blog: wrote blog/index.html`);
@@ -270,7 +324,7 @@ export function prerenderBlogPlugin(): Plugin {
         fs.mkdirSync(slugDir, { recursive: true });
         fs.writeFileSync(
           path.join(slugDir, 'index.html'),
-          buildArticleHtml(article, assetTags, basePath),
+          buildArticleHtml(article, assetTags, resolvedBase),
           'utf-8',
         );
         this.info(`prerender-blog: wrote blog/${article.slug}/index.html`);
