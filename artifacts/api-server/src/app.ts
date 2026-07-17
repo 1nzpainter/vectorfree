@@ -3,6 +3,7 @@ import cors from "cors";
 import pinoHttp from "pino-http";
 import { clerkMiddleware } from "@clerk/express";
 import { publishableKeyFromHost } from "@clerk/shared/keys";
+import { rateLimit } from "express-rate-limit";
 import {
   CLERK_PROXY_PATH,
   clerkProxyMiddleware,
@@ -12,7 +13,31 @@ import { WebhookHandlers } from "./webhookHandlers";
 import router from "./routes";
 import { logger } from "./lib/logger";
 
+/** 10 requests per minute per IP — unauthenticated CPU-bound endpoint */
+const vectorizeRateLimit = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 10,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { error: "Too many requests — please wait before vectorizing again." },
+});
+
+/** 30 requests per minute per IP — authenticated token/checkout endpoints */
+const apiRateLimit = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 30,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { error: "Too many requests — please slow down." },
+});
+
 const app: Express = express();
+
+// Trust the first proxy hop so req.ip resolves to the real client IP
+// from X-Forwarded-For (set by Replit's reverse proxy / load balancer).
+// Without this, all requests appear to come from the proxy address and
+// the per-IP rate limiter collapses everyone into one shared bucket.
+app.set("trust proxy", 1);
 
 app.use(
   pinoHttp({
@@ -91,6 +116,10 @@ app.use(
   })),
 );
 
+app.use("/api/vectorize", vectorizeRateLimit);
+app.use("/api/spend-token", apiRateLimit);
+app.use("/api/review/claim", apiRateLimit);
+app.use("/api/checkout", apiRateLimit);
 app.use("/api", router);
 
 export default app;
