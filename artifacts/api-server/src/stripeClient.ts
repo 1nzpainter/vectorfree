@@ -2,7 +2,16 @@ import Stripe from 'stripe';
 import { StripeSync } from 'stripe-replit-sync';
 
 export async function getStripeCredentials(): Promise<{ secretKey: string; webhookSecret?: string }> {
-  // 1. Try the Replit connectors proxy (works once the integration is bound to this Repl)
+  // 1. Prefer directly-set environment secrets (live keys take priority over the connector proxy)
+  const secretKey = process.env.STRIPE_SECRET_KEY;
+  if (secretKey) {
+    return {
+      secretKey,
+      webhookSecret: process.env.STRIPE_WEBHOOK_SECRET,
+    };
+  }
+
+  // 2. Fall back to the Replit connectors proxy
   const hostname = process.env.REPLIT_CONNECTORS_HOSTNAME;
   const xReplitToken = process.env.REPL_IDENTITY
     ? "repl " + process.env.REPL_IDENTITY
@@ -31,22 +40,13 @@ export async function getStripeCredentials(): Promise<{ secretKey: string; webho
         }
       }
     } catch {
-      // fall through to env-var fallback
+      // fall through
     }
-  }
-
-  // 2. Fall back to a directly-set environment secret
-  const secretKey = process.env.STRIPE_SECRET_KEY;
-  if (secretKey) {
-    return {
-      secretKey,
-      webhookSecret: process.env.STRIPE_WEBHOOK_SECRET,
-    };
   }
 
   throw new Error(
     'Stripe credentials not found. ' +
-    'Either re-connect Stripe via the Integrations tab, or set STRIPE_SECRET_KEY as a Secret.'
+    'Set STRIPE_SECRET_KEY as a Secret, or re-connect Stripe via the Integrations tab.'
   );
 }
 
