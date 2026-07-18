@@ -216,6 +216,37 @@
   color: #c8c8e8 !important;
 }
 
+/* Device / session details (browser name, IP, timestamp) */
+.cl-deviceListItemBrowserName,
+.cl-deviceListItemIpAddress,
+.cl-deviceListItemTimestamp,
+.cl-deviceListItemCity,
+.cl-sessionActivityItem,
+.cl-sessionActivityItemBrowserName,
+.cl-sessionActivityItemIpAddress,
+.cl-sessionActivityItemTimestamp {
+  color: #c8c8e8 !important;
+}
+
+/* Connected accounts / social providers */
+.cl-externalAccountListItem,
+.cl-externalAccountIdentifier,
+.cl-socialButtonsBlockButtonText,
+.cl-connectedAccountListItem,
+.cl-connectedAccountIdentifier {
+  color: #f0f0ff !important;
+}
+
+/* Catch-all: any remaining muted text inside the Clerk profile modal */
+.cl-userProfile-root p,
+.cl-userProfile-root span:not([class*="cl-badge"]),
+.cl-userProfile-root li {
+  color: inherit;
+}
+.cl-userProfile-root {
+  color: #c8c8e8 !important;
+}
+
 .checkerboard {
   background-color: #0b0f19;
   background-image: 
