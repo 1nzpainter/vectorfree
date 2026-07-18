@@ -90,6 +90,9 @@ export function Home() {
   const [pendingPack, setPendingPack] = useState<'small' | 'large' | null>(null);
   // Stripe session ID saved before checkout so Google Ads can deduplicate the conversion event
   const [pendingSessionId, setPendingSessionId] = useState<string | undefined>(undefined);
+  // True while an ITP fallback fetch is in-flight. Step 3 must not finalise until this is false,
+  // otherwise tokenBalance > waitingForPayment can clear waitingForPayment before pendingPack is set.
+  const [packFetchPending, setPackFetchPending] = useState(false);
 
   // Step 1 — Detect Stripe redirect, record pre-checkout balance from sessionStorage
   useEffect(() => {
@@ -126,17 +129,33 @@ export function Home() {
           setPendingPack(pack);
           if (sessionId) setPendingSessionId(sessionId);
         }
-      } else {
-        // sessionStorage was cleared before we could read it back (ITP / private-browsing
-        // mode). We still have the session ID from the URL so deduplication works, but we
-        // can't determine which pack was purchased — the conversion will not fire.
-        // This is a known limitation: value-based conversion reporting is not possible
-        // without the pack type. The webhook still credits tokens correctly.
-        console.warn(
-          '[gtag] Pack info missing on return from Stripe (sessionStorage was likely ' +
-          'cleared by ITP/private-browsing). Purchase conversion will not fire. ' +
-          'Session ID:', sessionId ?? 'none'
-        );
+      } else if (sessionId) {
+        // ITP / private-browsing fallback: sessionStorage was cleared before we
+        // could read it back, but the session ID is always present in the URL
+        // (Stripe replaces the {CHECKOUT_SESSION_ID} template before redirecting).
+        // Ask the API for the pack type so we can still fire a value-based
+        // conversion. The guard key check prevents double-firing on refresh.
+        const alreadyTracked = sessionStorage.getItem(`conversionTracked:${sessionId}`) === '1';
+        if (!alreadyTracked) {
+          // Block Step 3 from finalising until we know the pack. Without this flag,
+          // Step 3 can see tokenBalance > waitingForPayment and clear waitingForPayment
+          // before the fetch resolves, leaving pendingPack permanently null and the
+          // conversion unfired.
+          setPackFetchPending(true);
+          fetch(`/api/checkout/session/${encodeURIComponent(sessionId)}`, {
+            credentials: 'include',
+          })
+            .then(r => (r.ok ? r.json() : null))
+            .then((data: { pack?: string } | null) => {
+              const fetchedPack = data?.pack as 'small' | 'large' | undefined;
+              if (fetchedPack === 'small' || fetchedPack === 'large') {
+                setPendingPack(fetchedPack);
+                setPendingSessionId(sessionId);
+              }
+            })
+            .catch(() => { /* conversion tracking is best-effort; swallow network errors */ })
+            .finally(() => setPackFetchPending(false));
+        }
       }
     }
     return undefined;
@@ -158,6 +177,11 @@ export function Home() {
   // Step 3 — Show confirmed success once the balance actually increases
   useEffect(() => {
     if (waitingForPayment === null || tokenBalance === null) return undefined;
+    // If an ITP fallback fetch is still in-flight, hold off: the balance may already
+    // exceed waitingForPayment (e.g. user had a positive balance before checkout), but
+    // pendingPack hasn't been set yet. Clearing waitingForPayment now would drop the
+    // conversion permanently. Re-runs when packFetchPending flips to false.
+    if (packFetchPending) return undefined;
     if (tokenBalance > waitingForPayment) {
       setWaitingForPayment(null);
       setPaymentSuccess(true);
@@ -177,7 +201,7 @@ export function Home() {
       return () => clearTimeout(t);
     }
     return undefined;
-  }, [tokenBalance, waitingForPayment, pendingPack, pendingSessionId]);
+  }, [tokenBalance, waitingForPayment, pendingPack, pendingSessionId, packFetchPending]);
 
   const handleGatedDownload = useCallback(async (downloadFn: () => void, svgString?: string, filename?: string) => {
     if (!isSignedIn) {

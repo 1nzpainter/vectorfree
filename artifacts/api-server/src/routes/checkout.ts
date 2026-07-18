@@ -108,4 +108,48 @@ router.post('/checkout', requireAuth, async (req: any, res): Promise<void> => {
   }
 });
 
+/**
+ * Look up a Stripe Checkout session to retrieve its pack type.
+ *
+ * Used by the web client as an ITP fallback: when the browser clears
+ * sessionStorage before the Stripe redirect returns (e.g. Safari private
+ * mode), the client still has the session ID from the ?session_id= URL
+ * param and calls this endpoint to recover the pack type so it can fire a
+ * value-based Google Ads purchase conversion.
+ *
+ * Auth is required so that users can only retrieve their own sessions.
+ */
+router.get('/checkout/session/:sessionId', requireAuth, async (req: any, res): Promise<void> => {
+  try {
+    const { sessionId } = req.params as { sessionId: string };
+
+    // Reject obviously malformed session IDs before hitting the Stripe API
+    if (!/^cs_(test|live)_[A-Za-z0-9]+$/.test(sessionId)) {
+      res.status(400).json({ error: 'Invalid session ID' });
+      return;
+    }
+
+    const stripe = await getUncachableStripeClient();
+    const session = await stripe.checkout.sessions.retrieve(sessionId);
+
+    // Only return data when the session belongs to the authenticated user
+    const userId: string = req.userId;
+    if (session.metadata?.userId !== userId) {
+      res.status(403).json({ error: 'Forbidden' });
+      return;
+    }
+
+    const pack = session.metadata?.pack as string | undefined;
+    if (pack !== 'small' && pack !== 'large') {
+      res.status(404).json({ error: 'Pack not found in session metadata' });
+      return;
+    }
+
+    res.json({ pack });
+  } catch (err: any) {
+    req.log?.error({ err }, 'checkout session lookup error');
+    res.status(500).json({ error: 'Lookup failed' });
+  }
+});
+
 export default router;
