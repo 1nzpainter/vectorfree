@@ -27,7 +27,7 @@ import {
 import { useAuth, UserButton } from '@clerk/react';
 import { useLocation, Link } from 'wouter';
 import { useTokens } from '@/hooks/use-tokens';
-import { trackSvgDownload, trackTokenPurchase } from '@/lib/gtag';
+import { trackSvgDownload, trackTokenPurchase, extractStripeSessionId } from '@/lib/gtag';
 import { LogoTracer } from '@/components/logo-tracer';
 import {
   Dialog,
@@ -178,10 +178,10 @@ export function Home() {
       const url = await startCheckout(pack);
       if (url) {
         // Extract the Stripe session ID from the checkout URL for Google Ads deduplication.
-        // Stripe session IDs look like cs_test_... or cs_live_... and appear in the URL path.
-        const match = url.match(/cs_(?:test|live)_[A-Za-z0-9]+/);
-        if (match) {
-          sessionStorage.setItem('checkoutSessionId', match[0]);
+        // See extractStripeSessionId in gtag.ts for the documented URL format and regex.
+        const sessionId = extractStripeSessionId(url);
+        if (sessionId) {
+          sessionStorage.setItem('checkoutSessionId', sessionId);
         }
         window.location.href = url;
       }

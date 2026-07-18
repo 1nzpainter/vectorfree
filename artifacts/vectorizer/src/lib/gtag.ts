@@ -13,6 +13,31 @@
 const GADS_ID = 'AW-1038605859';
 
 /**
+ * Extract a Stripe Checkout session ID from a Stripe-hosted checkout URL.
+ *
+ * ## Expected Stripe URL format
+ * Stripe embeds the session ID directly in the path of its checkout URL:
+ *
+ *   https://checkout.stripe.com/c/pay/cs_test_a1B2C3D4E5F6G7H8I9J0K1L2M3N4O5P6Q7R8#...
+ *   https://checkout.stripe.com/c/pay/cs_live_a1B2C3D4E5F6G7H8I9J0K1L2M3N4O5P6Q7R8#...
+ *
+ * Session IDs begin with `cs_test_` (test mode) or `cs_live_` (live mode)
+ * followed by a long alphanumeric string. The regex below matches both
+ * variants anywhere in the URL string, so it stays valid even if Stripe
+ * changes the surrounding path structure.
+ *
+ * If Stripe ever changes this format, update the regex here and add a new
+ * test case to `gtag.test.ts` to prevent silent regressions.
+ *
+ * @param url - The Stripe Checkout redirect URL returned by the server.
+ * @returns The session ID (e.g. `cs_test_abc123`) or `undefined` if not found.
+ */
+export function extractStripeSessionId(url: string): string | undefined {
+  const match = url.match(/cs_(?:test|live)_[A-Za-z0-9]+/);
+  return match ? match[0] : undefined;
+}
+
+/**
  * Label for the "SVG downloaded" conversion action.
  * Replace TODO_DOWNLOAD_LABEL with the value from your Google Ads account.
  */
