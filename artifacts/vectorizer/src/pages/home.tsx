@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { useAuth, UserButton } from '@clerk/react';
 import { PurchaseHistory } from '@/components/PurchaseHistory';
+import { ReviewReward } from '@/components/ReviewReward';
 import { useLocation, Link } from 'wouter';
 import { useTokens } from '@/hooks/use-tokens';
 import { trackSvgDownload, trackTokenPurchase, extractStripeSessionId } from '@/lib/gtag';
@@ -83,6 +84,7 @@ export function Home() {
   const { toast } = useToast();
   const [showTokenShop, setShowTokenShop] = useState(false);
   const [showReviewBanner, setShowReviewBanner] = useState(false);
+  const [showReviewReward, setShowReviewReward] = useState(false);
   const [isSpending, setIsSpending] = useState(false);
   const [isCheckingOut, setIsCheckingOut] = useState<'small' | 'large' | null>(null);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
@@ -1096,6 +1098,7 @@ export function Home() {
                   if (url) window.open(url, '_blank', 'noopener');
                   await claimReview();
                   setShowReviewBanner(false);
+                  setShowReviewReward(true);
                 }}
               >
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -1109,6 +1112,9 @@ export function Home() {
           )}
         </div>
       )}
+      {/* ── Review reward confetti ─────────────────────────────────────── */}
+      <ReviewReward open={showReviewReward} onClose={() => setShowReviewReward(false)} />
+
       {/* ── Token shop dialog ──────────────────────────────────────────── */}
       <Dialog open={showTokenShop} onOpenChange={setShowTokenShop}>
         <DialogContent className="max-w-sm">
@@ -1185,6 +1191,7 @@ export function Home() {
                     if (url) window.open(url, '_blank', 'noopener');
                     await claimReview();
                     setShowTokenShop(false);
+                    setShowReviewReward(true);
                   }}
                 >
                   <div>
