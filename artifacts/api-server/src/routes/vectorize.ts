@@ -210,19 +210,9 @@ async function traceColor(img: Jimp, detail: Detail, smoothingLevel: number, col
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${layers.join("")}</svg>`;
 }
 
-router.post("/vectorize", requireAuth, upload.single("image"), async (req, res) => {
+router.post("/vectorize", upload.single("image"), async (req, res) => {
   try {
     if (!req.file) { res.status(400).json({ error: "No image provided" }); return; }
-
-    // Enforce token gate server-side: atomically deduct 1 token before
-    // spending any CPU on Potrace. The WHERE token_balance > 0 predicate
-    // makes this race-safe — concurrent requests cannot both deduct from a
-    // balance of 1.
-    const userId: string = (req as any).userId;
-    const tokenDeducted = await deductToken(userId);
-    if (!tokenDeducted) {
-      res.status(402).json({ ok: false, requiresPurchase: true }); return;
-    }
 
 
     const palette  = (req.body.palette  as Palette) ?? "color";
