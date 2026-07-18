@@ -6,19 +6,34 @@ export interface TokenSession {
   reviewClaimUsed: boolean;
 }
 
-async function fetchSession(): Promise<TokenSession> {
-  const res = await fetch('/api/session');
-  if (!res.ok) throw new Error('Failed to fetch session');
-  return res.json();
-}
-
 export function useTokens() {
-  const { isSignedIn } = useAuth();
+  const { isSignedIn, getToken } = useAuth();
   const queryClient = useQueryClient();
+
+  /**
+   * Fetch wrapper that attaches the Clerk JWT as a Bearer token.
+   * Works in both dev (direct Clerk) and prod (proxied Clerk) because it
+   * reads the token from Clerk's in-memory session rather than relying on
+   * cookies, which are not automatically set for SPA auth.
+   */
+  const authFetch = async (url: string, options: RequestInit = {}): Promise<Response> => {
+    const token = await getToken();
+    return fetch(url, {
+      ...options,
+      headers: {
+        ...(options.headers as Record<string, string> | undefined ?? {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    });
+  };
 
   const { data, isLoading } = useQuery<TokenSession>({
     queryKey: ['tokens'],
-    queryFn: fetchSession,
+    queryFn: async () => {
+      const res = await authFetch('/api/session');
+      if (!res.ok) throw new Error('Failed to fetch session');
+      return res.json() as Promise<TokenSession>;
+    },
     enabled: !!isSignedIn,
     staleTime: 5_000,
   });
@@ -26,35 +41,34 @@ export function useTokens() {
   const refetch = () => queryClient.invalidateQueries({ queryKey: ['tokens'] });
 
   const spendToken = async (): Promise<{ ok: boolean; requiresPurchase?: boolean }> => {
-    const res = await fetch('/api/spend-token', { method: 'POST' });
-    const data = await res.json();
+    const res = await authFetch('/api/spend-token', { method: 'POST' });
+    // 401 means the Clerk session expired between page load and click — treat
+    // as unauthenticated so the caller can redirect to sign-in.
+    if (res.status === 401) return { ok: false, unauthorized: true } as any;
+    const json = await res.json();
     await refetch();
-    return data;
+    return json;
   };
 
   const startCheckout = async (pack: 'small' | 'large'): Promise<string | null> => {
     const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
     const origin = window.location.origin;
-    const res = await fetch('/api/checkout', {
+    const res = await authFetch('/api/checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         pack,
-        // {CHECKOUT_SESSION_ID} is a Stripe template variable replaced with the actual
-        // session ID before the redirect. Embedding it in the URL means the session ID
-        // survives even when the browser clears sessionStorage (e.g. Safari ITP / private
-        // browsing). The client reads it back from the query string on return.
         successUrl: `${origin}${basePath}/?payment=success&session_id={CHECKOUT_SESSION_ID}`,
         cancelUrl: `${origin}${basePath}/`,
       }),
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error ?? 'Checkout failed');
-    return data.url as string;
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error ?? 'Checkout failed');
+    return json.url as string;
   };
 
   const claimReview = async (): Promise<void> => {
-    await fetch('/api/review/claim', { method: 'POST' });
+    await authFetch('/api/review/claim', { method: 'POST' });
     await refetch();
   };
 

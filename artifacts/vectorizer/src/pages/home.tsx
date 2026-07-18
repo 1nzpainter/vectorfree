@@ -218,6 +218,12 @@ export function Home() {
         downloadFn();
         trackSvgDownload();
         if (!reviewClaimUsed) setShowReviewBanner(true);
+      } else if ((res as any).unauthorized) {
+        // Session expired between page load and click — send to sign-in
+        if (svgString && filename) {
+          sessionStorage.setItem('pendingDownload', JSON.stringify({ svgString, filename }));
+        }
+        setLocation('/sign-in');
       } else if (res.requiresPurchase) {
         setShowTokenShop(true);
       } else {
