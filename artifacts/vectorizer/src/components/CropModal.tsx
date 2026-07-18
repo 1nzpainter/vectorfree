@@ -116,7 +116,10 @@ export function CropModal({ imageUrl, originalFile, onCrop, onSkip, onClose }: C
         </div>
 
         {/* Controls */}
-        <div className="flex-shrink-0 bg-background/95 border-t border-border px-4 py-4 space-y-4">
+        <div
+          className="flex-shrink-0 bg-background/95 border-t border-border px-4 pt-4 pb-4 space-y-3"
+          style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}
+        >
           {/* Zoom slider */}
           <div className="flex items-center gap-3">
             <ZoomOut className="w-4 h-4 text-muted-foreground flex-shrink-0" />
@@ -131,23 +134,26 @@ export function CropModal({ imageUrl, originalFile, onCrop, onSkip, onClose }: C
             <ZoomIn className="w-4 h-4 text-muted-foreground flex-shrink-0" />
           </div>
 
-          {/* Action buttons */}
-          <div className="flex items-center gap-2">
+          {/* Action buttons — two full-width buttons on mobile */}
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" className="flex-1" onClick={onSkip} disabled={isProcessing}>
+              Use full image
+            </Button>
+            <Button size="sm" className="flex-1 gap-1.5" onClick={handleCrop} disabled={isProcessing}>
+              <Crop className="w-3.5 h-3.5" />
+              {isProcessing ? 'Cropping…' : 'Crop & continue'}
+            </Button>
+          </div>
+
+          {/* Reset — secondary, sits below */}
+          <div className="flex justify-center">
             <button
               onClick={handleReset}
-              className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors px-2 py-1.5 rounded"
+              className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors px-3 py-1.5 rounded"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               Reset
             </button>
-            <div className="flex-1" />
-            <Button variant="outline" size="sm" onClick={onSkip} disabled={isProcessing}>
-              Use full image
-            </Button>
-            <Button size="sm" onClick={handleCrop} disabled={isProcessing} className="gap-1.5">
-              <Crop className="w-3.5 h-3.5" />
-              {isProcessing ? 'Cropping…' : 'Crop & continue'}
-            </Button>
           </div>
         </div>
       </motion.div>
