@@ -103,8 +103,20 @@ export function Home() {
       const sessionId = sessionStorage.getItem('checkoutSessionId') ?? undefined;
       sessionStorage.removeItem('checkoutSessionId');
       setWaitingForPayment(saved !== null ? parseInt(saved, 10) : 0);
-      if (pack === 'small' || pack === 'large') setPendingPack(pack);
-      if (sessionId) setPendingSessionId(sessionId);
+      // Guard: only arm the conversion for this session ID if it hasn't already been
+      // tracked in a previous page load. The 'conversionTracked:<id>' key is written
+      // in Step 3 immediately before trackTokenPurchase fires, so a refresh that still
+      // has ?payment=success in the URL (race before replaceState) or any other
+      // re-mount cannot double-fire the event for the same Stripe session.
+      if (pack === 'small' || pack === 'large') {
+        const alreadyTracked = sessionId
+          ? sessionStorage.getItem(`conversionTracked:${sessionId}`) === '1'
+          : false;
+        if (!alreadyTracked) {
+          setPendingPack(pack);
+          if (sessionId) setPendingSessionId(sessionId);
+        }
+      }
     }
     return undefined;
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -128,8 +140,14 @@ export function Home() {
     if (tokenBalance > waitingForPayment) {
       setWaitingForPayment(null);
       setPaymentSuccess(true);
-      // Fire Google Ads purchase conversion with the pack value and session ID for deduplication
+      // Fire Google Ads purchase conversion with the pack value and session ID for deduplication.
+      // Write the guard key first so that any concurrent or subsequent page load (e.g. a fast
+      // refresh before replaceState clears ?payment=success) sees the marker and skips arming
+      // the conversion in Step 1. This makes trackTokenPurchase fire at most once per session ID.
       if (pendingPack) {
+        if (pendingSessionId) {
+          sessionStorage.setItem(`conversionTracked:${pendingSessionId}`, '1');
+        }
         trackTokenPurchase(pendingPack, pendingSessionId);
         setPendingPack(null);
         setPendingSessionId(undefined);
