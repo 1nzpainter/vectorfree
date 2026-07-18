@@ -242,6 +242,32 @@ export function Home() {
     }
   }, [isSignedIn, reviewClaimUsed, spendToken, setLocation, toast]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const handleGatedCopy = useCallback(async (svgString: string) => {
+    if (!isSignedIn) {
+      setLocation('/sign-in');
+      return;
+    }
+    setIsSpending(true);
+    try {
+      const res = await spendToken();
+      if (res.ok) {
+        await navigator.clipboard.writeText(svgString);
+        toast({ title: 'SVG code copied', description: 'Paste it anywhere you need it.' });
+        if (!reviewClaimUsed) setShowReviewBanner(true);
+      } else if ((res as any).unauthorized) {
+        setLocation('/sign-in');
+      } else if (res.requiresPurchase) {
+        setShowTokenShop(true);
+      } else {
+        toast({ title: 'Copy failed', description: 'Something went wrong. Please try again.', variant: 'destructive' });
+      }
+    } catch {
+      toast({ title: 'Copy failed', description: 'Could not reach the server. Check your connection and try again.', variant: 'destructive' });
+    } finally {
+      setIsSpending(false);
+    }
+  }, [isSignedIn, reviewClaimUsed, spendToken, setLocation, toast]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const handleCheckout = async (pack: 'small' | 'large') => {
     // Save current balance and pack so we can verify webhook credit and track purchase on return
     if (tokenBalance !== null) {
@@ -1044,7 +1070,7 @@ export function Home() {
                           <FileDown className="w-4 h-4 mr-2" />
                           Download .svg file
                         </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => navigator.clipboard.writeText(svgInverted ? svgWithInvert(result.svgString) : result.svgString)}>
+                        <DropdownMenuItem onClick={() => handleGatedCopy(svgInverted ? svgWithInvert(result.svgString) : result.svgString)}>
                           <Code className="w-4 h-4 mr-2" />
                           Copy SVG code
                         </DropdownMenuItem>
