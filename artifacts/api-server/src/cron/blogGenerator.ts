@@ -111,7 +111,14 @@ interface GeneratedArticle {
   sections: { question: string; answer: string }[];
 }
 
-async function generateArticle(): Promise<void> {
+/**
+ * Generate one article and insert it as a draft (status = "draft").
+ *
+ * @param forceTopic - If provided, use this topic instead of letting the LLM
+ *   pick from the seed list.  Useful for on-demand admin generation.
+ * @returns The slug of the newly-created draft.
+ */
+export async function generateArticle(forceTopic?: string): Promise<string> {
   // 1. Fetch all existing slugs and titles from the DB
   const existing = await db
     .select({ slug: articles.slug, title: articles.title })
@@ -119,20 +126,23 @@ async function generateArticle(): Promise<void> {
   const existingSlugs = new Set(existing.map((a) => a.slug));
   const existingTitles = existing.map((a) => a.title.toLowerCase());
 
-  // 2. Filter the topic seed list to topics not yet covered
-  const availableTopics = TOPIC_SEEDS.filter((topic) => {
-    const approxSlug = topic
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "");
-    return (
-      !existingSlugs.has(approxSlug) &&
-      !existingTitles.some((t) => t.includes(topic.toLowerCase().slice(0, 20)))
-    );
-  });
-
-  const topicList =
-    availableTopics.length > 0 ? availableTopics : TOPIC_SEEDS.slice(0, 10);
+  // 2. Build topic list — honour forceTopic if provided
+  let topicList: string[];
+  if (forceTopic) {
+    topicList = [forceTopic];
+  } else {
+    const availableTopics = TOPIC_SEEDS.filter((topic) => {
+      const approxSlug = topic
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
+      return (
+        !existingSlugs.has(approxSlug) &&
+        !existingTitles.some((t) => t.includes(topic.toLowerCase().slice(0, 20)))
+      );
+    });
+    topicList = availableTopics.length > 0 ? availableTopics : TOPIC_SEEDS.slice(0, 10);
+  }
 
   // 3. Ask the model to pick the best topic and write the full article
   const systemPrompt = `You are a technical writer for VectorFree (vectorfree.app), a free browser-based tool that converts raster images (PNG, JPG, GIF, WebP) to SVG vector format using Potrace path-tracing.
@@ -168,16 +178,7 @@ Guidelines:
   const existingTitleList = existing.map((a) => `- ${a.title}`).join("\n");
   const topicOptions = topicList.slice(0, 15).join("\n- ");
 
-  const userPrompt = `From the topics below, choose the one that would be MOST useful to users and has NOT already been covered.
-
-Already published articles:
-${existingTitleList || "(none yet)"}
-
-Available topics to choose from:
-- ${topicOptions}
-
-Write a comprehensive FAQ-style article on your chosen topic with 10-12 sections.
-
+  const jsonSchema = `
 Return ONLY valid JSON in this exact structure (no markdown, no code fences):
 {
   "slug": "kebab-case-slug-under-60-chars",
@@ -191,6 +192,25 @@ Return ONLY valid JSON in this exact structure (no markdown, no code fences):
     }
   ]
 }`;
+
+  const userPrompt = forceTopic
+    ? `Write a comprehensive FAQ-style article on this topic with 10-12 sections:
+
+Topic: ${forceTopic}
+
+Already published articles (for reference — do not duplicate):
+${existingTitleList || "(none yet)"}
+${jsonSchema}`
+    : `From the topics below, choose the one that would be MOST useful to users and has NOT already been covered.
+
+Already published articles:
+${existingTitleList || "(none yet)"}
+
+Available topics to choose from:
+- ${topicOptions}
+
+Write a comprehensive FAQ-style article on your chosen topic with 10-12 sections.
+${jsonSchema}`;
 
   const response = await openai.chat.completions.create({
     model: "gpt-5.6-luna",
@@ -224,7 +244,7 @@ Return ONLY valid JSON in this exact structure (no markdown, no code fences):
     parsed.slug = `${parsed.slug}-${Date.now()}`;
   }
 
-  // 6. Insert into DB
+  // 6. Insert into DB as a draft — an admin must review and publish it
   const today = new Date().toISOString().split("T")[0]; // YYYY-MM-DD
   await db.insert(articles).values({
     slug: parsed.slug,
@@ -234,13 +254,15 @@ Return ONLY valid JSON in this exact structure (no markdown, no code fences):
     excerpt: parsed.excerpt,
     sections: parsed.sections,
     relatedSlugs: [],
-    status: "published",
+    status: "draft",
   });
 
   logger.info(
     { slug: parsed.slug, title: parsed.title, sections: parsed.sections.length },
-    "Blog generator: article published"
+    "Blog generator: draft article created (pending admin review)"
   );
+
+  return parsed.slug;
 }
 
 // ── Cron schedule ─────────────────────────────────────────────────────────────
