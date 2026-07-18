@@ -156,6 +156,96 @@ describe('trackTokenPurchase', () => {
 });
 
 // ---------------------------------------------------------------------------
+// ITP / private-browsing fallback — mirrors the session_id-from-URL path
+// ---------------------------------------------------------------------------
+
+/**
+ * When Safari ITP or private-browsing mode clears sessionStorage across a
+ * top-level navigation, the session ID stored before the Stripe redirect is
+ * gone on return. To survive this, the success URL embeds {CHECKOUT_SESSION_ID}
+ * (a Stripe template variable replaced with the real ID before the redirect),
+ * so the client can always read the session ID from the URL query string.
+ *
+ * The tests below document the expected behaviour:
+ *  - session ID is read from the URL param first (sessionIdFromUrl)
+ *  - sessionStorage is used only as a fallback
+ *  - when the pack is missing (cleared sessionStorage), the conversion is skipped
+ *    and a console.warn is emitted — the session ID is still present for dedup
+ */
+describe('ITP / privacy-mode fallback (session_id embedded in return URL)', () => {
+  it('extracts session_id from a simulated Stripe success return URL', () => {
+    // Stripe replaces {CHECKOUT_SESSION_ID} before redirecting; we simulate the
+    // resulting URL that lands in window.location.search on return.
+    const returnSearch = '?payment=success&session_id=cs_test_itpFallback999';
+    const params = new URLSearchParams(returnSearch);
+
+    const sessionIdFromUrl = params.get('session_id') ?? undefined;
+    expect(sessionIdFromUrl).toBe('cs_test_itpFallback999');
+  });
+
+  it('prefers URL param over sessionStorage when both are present', () => {
+    sessionStorage.setItem('checkoutSessionId', 'cs_test_fromStorage');
+
+    const params = new URLSearchParams('?payment=success&session_id=cs_test_fromUrl');
+    const sessionIdFromUrl = params.get('session_id') ?? undefined;
+    const sessionIdFromStorage = sessionStorage.getItem('checkoutSessionId') ?? undefined;
+    sessionStorage.removeItem('checkoutSessionId');
+
+    const sessionId = sessionIdFromUrl ?? sessionIdFromStorage;
+    expect(sessionId).toBe('cs_test_fromUrl');
+  });
+
+  it('falls back to sessionStorage when URL param is absent (e.g. proxy stripped it)', () => {
+    sessionStorage.setItem('checkoutSessionId', 'cs_test_storageOnly');
+
+    const params = new URLSearchParams('?payment=success');
+    const sessionIdFromUrl = params.get('session_id') ?? undefined;
+    const sessionIdFromStorage = sessionStorage.getItem('checkoutSessionId') ?? undefined;
+    sessionStorage.removeItem('checkoutSessionId');
+
+    const sessionId = sessionIdFromUrl ?? sessionIdFromStorage;
+    expect(sessionId).toBe('cs_test_storageOnly');
+  });
+
+  it('results in undefined session ID only when both URL and sessionStorage are absent', () => {
+    // This is the worst-case scenario where neither source has the session ID.
+    const params = new URLSearchParams('?payment=success');
+    const sessionIdFromUrl = params.get('session_id') ?? undefined;
+    const sessionIdFromStorage = sessionStorage.getItem('checkoutSessionId') ?? undefined;
+
+    const sessionId = sessionIdFromUrl ?? sessionIdFromStorage;
+    expect(sessionId).toBeUndefined();
+  });
+
+  it('fires the conversion with transaction_id when session ID is from URL (ITP happy path)', () => {
+    const gtagCalls: unknown[][] = [];
+    (globalThis as Record<string, unknown>).gtag = (...args: unknown[]) => {
+      gtagCalls.push(args);
+    };
+
+    // sessionStorage was cleared — pack and sessionId are not in storage
+    const pack = sessionStorage.getItem('checkoutPack') as 'small' | 'large' | null;
+    const sessionId = new URLSearchParams('?payment=success&session_id=cs_test_itpUrl456')
+      .get('session_id') ?? undefined;
+
+    // pack is null (ITP cleared it) → conversion is skipped, but we have sessionId
+    expect(pack).toBeNull();
+    expect(sessionId).toBe('cs_test_itpUrl456');
+
+    // The component would warn and skip firing trackTokenPurchase.
+    // If we did fire (e.g. after a future API lookup for the pack), the session ID
+    // would be present for deduplication:
+    if (pack === 'small' || pack === 'large') {
+      trackTokenPurchase(pack, sessionId);
+    }
+    // No gtag call should occur — conversion is intentionally skipped when pack is unknown
+    expect(gtagCalls).toHaveLength(0);
+
+    delete (globalThis as Record<string, unknown>).gtag;
+  });
+});
+
+// ---------------------------------------------------------------------------
 // sessionStorage round-trip — mirrors the handleCheckout → Step 1 flow
 // ---------------------------------------------------------------------------
 

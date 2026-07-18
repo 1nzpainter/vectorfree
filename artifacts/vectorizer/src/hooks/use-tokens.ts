@@ -40,7 +40,11 @@ export function useTokens() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         pack,
-        successUrl: `${origin}${basePath}/?payment=success`,
+        // {CHECKOUT_SESSION_ID} is a Stripe template variable replaced with the actual
+        // session ID before the redirect. Embedding it in the URL means the session ID
+        // survives even when the browser clears sessionStorage (e.g. Safari ITP / private
+        // browsing). The client reads it back from the query string on return.
+        successUrl: `${origin}${basePath}/?payment=success&session_id={CHECKOUT_SESSION_ID}`,
         cancelUrl: `${origin}${basePath}/`,
       }),
     });

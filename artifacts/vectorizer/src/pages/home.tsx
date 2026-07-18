@@ -100,8 +100,18 @@ export function Home() {
       sessionStorage.removeItem('preCheckoutBalance');
       const pack = sessionStorage.getItem('checkoutPack') as 'small' | 'large' | null;
       sessionStorage.removeItem('checkoutPack');
-      const sessionId = sessionStorage.getItem('checkoutSessionId') ?? undefined;
+
+      // Prefer the session ID from the URL query param: the success URL embeds
+      // {CHECKOUT_SESSION_ID} which Stripe replaces before redirecting, so this
+      // value is always present even when the browser clears sessionStorage
+      // (e.g. Safari ITP in private-browsing mode). sessionStorage is kept as a
+      // fallback for browsers that don't clear storage across navigations but
+      // where the URL param might be stripped by a proxy.
+      const sessionIdFromUrl = params.get('session_id') ?? undefined;
+      const sessionIdFromStorage = sessionStorage.getItem('checkoutSessionId') ?? undefined;
       sessionStorage.removeItem('checkoutSessionId');
+      const sessionId = sessionIdFromUrl ?? sessionIdFromStorage;
+
       setWaitingForPayment(saved !== null ? parseInt(saved, 10) : 0);
       // Guard: only arm the conversion for this session ID if it hasn't already been
       // tracked in a previous page load. The 'conversionTracked:<id>' key is written
@@ -116,6 +126,17 @@ export function Home() {
           setPendingPack(pack);
           if (sessionId) setPendingSessionId(sessionId);
         }
+      } else {
+        // sessionStorage was cleared before we could read it back (ITP / private-browsing
+        // mode). We still have the session ID from the URL so deduplication works, but we
+        // can't determine which pack was purchased — the conversion will not fire.
+        // This is a known limitation: value-based conversion reporting is not possible
+        // without the pack type. The webhook still credits tokens correctly.
+        console.warn(
+          '[gtag] Pack info missing on return from Stripe (sessionStorage was likely ' +
+          'cleared by ITP/private-browsing). Purchase conversion will not fire. ' +
+          'Session ID:', sessionId ?? 'none'
+        );
       }
     }
     return undefined;
