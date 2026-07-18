@@ -183,7 +183,19 @@
 .cl-navbarButton,
 .cl-navbarButtonText,
 .cl-formFieldLabel,
-.cl-formFieldLabelText {
+.cl-formFieldLabelText,
+.cl-navbarHeader,
+.cl-navbarHeaderTitle,
+.cl-navbarHeaderDescription,
+.cl-navbarHeaderSubtitle {
+  color: #ffffff !important;
+}
+
+/* Navbar header title ("Account") — sometimes rendered as an h1/h2 */
+.cl-navbar header,
+.cl-navbar header *,
+[data-localization-key="userProfile.navbar.title"],
+[data-localization-key="userProfile.navbar.description"] {
   color: #ffffff !important;
 }
 
