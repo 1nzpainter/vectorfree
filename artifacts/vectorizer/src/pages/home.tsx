@@ -252,6 +252,9 @@ export function Home() {
     finally { setIsCheckingOut(null); }
   };
 
+  // SVG recovered from sessionStorage after a sign-up redirect mid-flow
+  const [restoredSvg, setRestoredSvg] = useState<{ svgString: string; filename: string } | null>(null);
+
   const [appState, setAppState] = useState<AppState>('upload');
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -310,7 +313,7 @@ export function Home() {
     await vectorize(file, options);
   };
 
-  // Auto-download pending SVG after sign-in redirect
+  // Auto-download pending SVG after sign-in / sign-up redirect
   useEffect(() => {
     if (!isSignedIn) return;
     const raw = sessionStorage.getItem('pendingDownload');
@@ -319,6 +322,8 @@ export function Home() {
     try {
       const { svgString, filename } = JSON.parse(raw) as { svgString: string; filename: string };
       if (svgString && filename) {
+        // Show the SVG so the user isn't left staring at a blank upload screen
+        setRestoredSvg({ svgString, filename });
         handleGatedDownload(() => downloadSvg(svgString, filename));
       }
     } catch { /* ignore malformed entry */ }
@@ -584,8 +589,50 @@ export function Home() {
         <main className="w-full relative">
           <AnimatePresence mode="wait">
             
+            {/* UPLOAD STATE — restored SVG after sign-up redirect */}
+            {appState === 'upload' && restoredSvg && (
+              <motion.div
+                key="restored"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                transition={{ duration: 0.3 }}
+                className="w-full max-w-2xl mx-auto space-y-4"
+              >
+                <div className="bg-card border-2 border-primary/30 rounded-xl p-6 flex flex-col items-center gap-5">
+                  <p className="text-sm text-muted-foreground">Your vectorized SVG — account created</p>
+                  <div className="w-full aspect-video checkerboard rounded-lg overflow-hidden flex items-center justify-center bg-black/30">
+                    <div
+                      className="[&>svg]:max-w-full [&>svg]:max-h-full [&>svg]:w-auto [&>svg]:h-auto pointer-events-none max-w-full max-h-full"
+                      dangerouslySetInnerHTML={{ __html: restoredSvg.svgString }}
+                    />
+                  </div>
+                  <div className="flex gap-3 w-full">
+                    <Button
+                      size="lg"
+                      className="flex-1 font-semibold"
+                      disabled={isSpending}
+                      onClick={() => handleGatedDownload(() => downloadSvg(restoredSvg.svgString, restoredSvg.filename))}
+                    >
+                      {isSpending
+                        ? <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        : <FileDown className="w-4 h-4 mr-2" />}
+                      {isSpending ? 'Downloading…' : 'Download SVG'}
+                    </Button>
+                    <Button
+                      size="lg"
+                      variant="outline"
+                      onClick={() => setRestoredSvg(null)}
+                    >
+                      <Plus className="w-4 h-4 mr-2" /> New image
+                    </Button>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+
             {/* UPLOAD STATE */}
-            {appState === 'upload' && (
+            {appState === 'upload' && !restoredSvg && (
               <motion.div
                 key="upload"
                 initial={{ opacity: 0, y: 20 }}
