@@ -140,23 +140,36 @@ export function HelpPage() {
         <div>
           <h1 className="text-3xl font-bold text-foreground mb-2">Help & Support</h1>
           <p className="text-muted-foreground">
-            Chat with us live or send a message and we'll get back to you.
+            Get instant answers from our AI Helper, or send us a message.
           </p>
         </div>
 
-        {/* Live Chat */}
+        {/* AI Helper */}
         <section className="rounded-xl border border-border/60 bg-card p-6 space-y-3">
           <div className="flex items-center gap-2">
             <MessageCircle className="w-5 h-5 text-primary" />
-            <h2 className="text-lg font-semibold text-foreground">Live Chat</h2>
+            <h2 className="text-lg font-semibold text-foreground">AI Helper</h2>
           </div>
           <p className="text-sm text-muted-foreground">
-            The chat widget is available in the bottom-right corner of this page. Click it to
-            start a conversation with us right now.
+            Get instant answers about vectorization, file formats, tokens, and more.
           </p>
-          {!import.meta.env.VITE_BREVO_CONVERSATIONS_ID && (
+          {import.meta.env.VITE_BREVO_CONVERSATIONS_ID ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="gap-2"
+              onClick={() => {
+                if (typeof window.BrevoConversations === 'function') {
+                  window.BrevoConversations('openChat', true);
+                }
+              }}
+            >
+              <MessageCircle className="w-4 h-4" />
+              Open AI Helper
+            </Button>
+          ) : (
             <p className="text-xs text-amber-400/80 bg-amber-400/10 border border-amber-400/20 rounded-md px-3 py-2">
-              Live chat is not configured yet — contact us via the form below.
+              AI Helper is not configured — contact us via the form below.
             </p>
           )}
         </section>
