@@ -1,5 +1,4 @@
 import { ClerkProvider } from '@clerk/react';
-import { dark } from '@clerk/themes';
 import { publishableKeyFromHost } from '@clerk/react/internal';
 import { Route, Switch, Router as WouterRouter, useLocation } from 'wouter';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -20,28 +19,23 @@ const queryClient = new QueryClient({
 });
 
 const clerkAppearance = {
-  baseTheme: dark,
+  // No dark baseTheme — Clerk's dark base overrides variables on internal
+  // surfaces (popovers, section rows, labels) making them unreadable.
+  // We use Clerk's default light base and tint it with brand colors instead.
   variables: {
     colorPrimary: '#ff8d00',
-    colorBackground: '#1c1c30',
-    colorInputBackground: '#2e2e50',
-    colorInputText: '#ffffff',
-    colorText: '#ffffff',
-    colorTextSecondary: '#d0d0e8',
-    colorNeutral: '#b0b0cc',
+    colorBackground: '#ffffff',
+    colorInputBackground: '#f3f4f6',
+    colorInputText: '#111111',
+    colorText: '#111111',
+    colorTextSecondary: '#4b5563',
+    colorNeutral: '#6b7280',
     borderRadius: '0.5rem',
     fontFamily: 'Inter, sans-serif',
   },
   elements: {
     card: 'shadow-2xl',
-    formButtonPrimary: 'bg-[#ff8d00] hover:bg-[#e07e00]',
-    headerTitle: '!text-white',
-    headerSubtitle: '!text-gray-300',
-    socialButtonsBlockButton: '!text-white !border-white/20',
-    dividerText: '!text-gray-400',
-    formFieldLabel: '!text-gray-300',
-    footerActionText: '!text-gray-400',
-    identityPreviewText: '!text-white',
+    formButtonPrimary: '!bg-[#ff8d00] hover:!bg-[#e07e00] !text-white',
     badge: { display: 'none' },
     devBrowser: { display: 'none' },
   },
