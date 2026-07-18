@@ -210,16 +210,12 @@ async function traceColor(img: Jimp, detail: Detail, smoothingLevel: number, col
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${layers.join("")}</svg>`;
 }
 
-router.post("/vectorize", upload.single("image"), requireAuth, async (req, res) => {
+// ⚠️  NO AUTH on this route — vectorization is free for everyone.
+// Tokens are only spent at DOWNLOAD time (handled client-side via handleGatedDownload).
+// Do NOT add requireAuth or deductToken here.
+router.post("/vectorize", upload.single("image"), async (req, res) => {
   try {
     if (!req.file) { res.status(400).json({ error: "No image provided" }); return; }
-
-    const userId = (req as any).userId as string;
-    const hasToken = await deductToken(userId);
-    if (!hasToken) {
-      res.status(402).json({ ok: false, requiresPurchase: true });
-      return;
-    }
 
     const palette  = (req.body.palette  as Palette) ?? "color";
     const detail   = (req.body.detail   as Detail)  ?? "high";
