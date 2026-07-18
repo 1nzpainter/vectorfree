@@ -84,6 +84,7 @@ export function Home() {
   const { toast } = useToast();
   const [showTokenShop, setShowTokenShop] = useState(false);
   const [showReviewBanner, setShowReviewBanner] = useState(false);
+  const [reviewPending, setReviewPending] = useState(false);
   const [showReviewReward, setShowReviewReward] = useState(false);
   const [isSpending, setIsSpending] = useState(false);
   const [isCheckingOut, setIsCheckingOut] = useState<'small' | 'large' | null>(null);
@@ -1098,7 +1099,7 @@ export function Home() {
                   if (url) window.open(url, '_blank', 'noopener');
                   await claimReview();
                   setShowReviewBanner(false);
-                  setShowReviewReward(true);
+                  setReviewPending(true);
                 }}
               >
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -1113,7 +1114,12 @@ export function Home() {
         </div>
       )}
       {/* ── Review reward confetti ─────────────────────────────────────── */}
-      <ReviewReward open={showReviewReward} onClose={() => setShowReviewReward(false)} />
+      <ReviewReward
+        pending={reviewPending}
+        open={showReviewReward}
+        onReturn={() => { setReviewPending(false); setShowReviewReward(true); }}
+        onClose={() => setShowReviewReward(false)}
+      />
 
       {/* ── Token shop dialog ──────────────────────────────────────────── */}
       <Dialog open={showTokenShop} onOpenChange={setShowTokenShop}>
@@ -1191,7 +1197,7 @@ export function Home() {
                     if (url) window.open(url, '_blank', 'noopener');
                     await claimReview();
                     setShowTokenShop(false);
-                    setShowReviewReward(true);
+                    setReviewPending(true);
                   }}
                 >
                   <div>
