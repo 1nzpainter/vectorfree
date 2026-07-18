@@ -6,6 +6,7 @@ import checkoutRouter from "./checkout";
 import helpRouter from "./help";
 import blogRouter from "./blog";
 import purchasesRouter from "./purchases";
+import billingRouter from "./billing";
 
 const router: IRouter = Router();
 
@@ -16,5 +17,6 @@ router.use(checkoutRouter);
 router.use("/help", helpRouter);
 router.use(blogRouter);
 router.use(purchasesRouter);
+router.use(billingRouter);
 
 export default router;

@@ -48,6 +48,12 @@ export default defineConfig(async ({ command }) => {
           ]
         : []),
     ],
+    define: {
+      // Expose STRIPE_PUBLISHABLE_KEY to the client bundle as VITE_STRIPE_PUBLISHABLE_KEY
+      'import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY': JSON.stringify(
+        process.env.VITE_STRIPE_PUBLISHABLE_KEY ?? process.env.STRIPE_PUBLISHABLE_KEY ?? '',
+      ),
+    },
     resolve: {
       alias: {
         '@': path.resolve(import.meta.dirname, 'src'),

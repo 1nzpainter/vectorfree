@@ -14,6 +14,7 @@ import { SignUpPage } from '@/pages/sign-up';
 import { BlogPage } from '@/pages/blog';
 import { BlogArticlePage } from '@/pages/blog-article';
 import { HelpPage } from '@/pages/HelpPage';
+import { AccountPage } from '@/pages/account';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, staleTime: 10_000 } },
@@ -85,6 +86,7 @@ function Router() {
       <Route path="/sign-up" component={SignUpPage} />
       <Route path="/sign-up/*" component={SignUpPage} />
       <Route path="/help" component={HelpPage} />
+      <Route path="/account" component={AccountPage} />
       <Route component={NotFound} />
     </Switch>
   );

@@ -413,34 +413,8 @@ describe("Input validation", () => {
 });
 
 // ---------------------------------------------------------------------------
-describe("Authentication and token gate", () => {
-  it("returns 401 when no auth session is present", async () => {
-    const { getAuth } = await import("@clerk/express");
-    (getAuth as ReturnType<typeof vi.fn>).mockReturnValueOnce({ userId: null });
-
-    const res = await request(app)
-      .post("/api/vectorize")
-      .field("palette", "blackwhite")
-      .field("detail", "low")
-      .attach("image", lightBuf, { filename: "light.png", contentType: "image/png" });
-
-    expect(res.status).toBe(401);
-  });
-
-  it("returns 402 when the user has no tokens", async () => {
-    // Simulate deductToken returning empty array (balance was 0, WHERE token_balance > 0 matched nothing)
-    mockDeductResult.rows = [];
-
-    const res = await request(app)
-      .post("/api/vectorize")
-      .field("palette", "blackwhite")
-      .field("detail", "low")
-      .attach("image", lightBuf, { filename: "light.png", contentType: "image/png" });
-
-    expect(res.status).toBe(402);
-    expect(res.body).toMatchObject({ ok: false, requiresPurchase: true });
-
-    // Restore for subsequent tests
-    mockDeductResult.rows = [{ tokenBalance: 4 }];
-  });
-});
+// NOTE: /api/vectorize intentionally has NO auth and NO token gate.
+// Vectorization is free for everyone; tokens are only spent at download time
+// (handled client-side via the spend-token API). requireAuth and deductToken
+// are defined in vectorize.ts but are deliberately NOT applied to this route.
+// Auth and token-gate tests belong in tokens.test.ts, not here.

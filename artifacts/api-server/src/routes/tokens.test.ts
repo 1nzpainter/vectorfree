@@ -70,6 +70,8 @@ const {
           state.insertOnConflictCalled = true;
           return Promise.resolve();
         }),
+        // getOrCreateUser uses onConflictDoNothing (silent upsert, no return value)
+        onConflictDoNothing: vi.fn(() => Promise.resolve()),
       })),
     }));
     mockUpdate.mockImplementation(() => ({
@@ -119,6 +121,12 @@ vi.mock("@clerk/express", () => ({
   clerkMiddleware: vi.fn(
     () => (_req: Request, _res: Response, next: NextFunction) => next(),
   ),
+}));
+
+// maybeAutoTopup is fire-and-forget after a token spend; mock it so the test
+// doesn't pull in the entire Stripe / Brevo / DB chain.
+vi.mock("../lib/autoTopup.js", () => ({
+  maybeAutoTopup: vi.fn(() => Promise.resolve()),
 }));
 
 // ---------------------------------------------------------------------------
@@ -262,8 +270,9 @@ describe("POST /api/spend-token", () => {
   });
 
   it("auto-creates a new user with 0 balance and returns 402", async () => {
-    state.selectResult = [];
-    state.insertResult = [makeUser({ tokenBalance: 0 })];
+    // getOrCreateUser inserts (onConflictDoNothing) then selects.
+    // Mock the select to return the newly-created user with 0 tokens.
+    state.selectResult = [makeUser({ tokenBalance: 0 })];
 
     const res = await request(app).post("/api/spend-token");
     expect(res.status).toBe(402);
@@ -312,8 +321,9 @@ describe("POST /api/review/claim", () => {
   });
 
   it("auto-creates a new user and grants the review reward", async () => {
-    state.selectResult = [];
-    state.insertResult = [makeUser({ reviewClaimUsed: false, tokenBalance: 0 })];
+    // getOrCreateUser inserts (onConflictDoNothing) then selects.
+    // Mock the select to return the newly-created user (reviewClaimUsed: false).
+    state.selectResult = [makeUser({ reviewClaimUsed: false, tokenBalance: 0 })];
 
     const res = await request(app).post("/api/review/claim");
     expect(res.status).toBe(200);

@@ -127,6 +127,7 @@ app.use("/api/spend-token", apiRateLimit);
 app.use("/api/review/claim", apiRateLimit);
 app.use("/api/checkout", apiRateLimit);
 app.use("/api/help", apiRateLimit);
+app.use("/api/billing", apiRateLimit);
 app.use("/api", router);
 
 export default app;

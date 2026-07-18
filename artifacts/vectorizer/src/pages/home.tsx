@@ -25,6 +25,7 @@ import {
   ShoppingCart,
   ShoppingBag,
   HelpCircle,
+  Zap,
 } from 'lucide-react';
 import { useAuth, UserButton } from '@clerk/react';
 import { PurchaseHistory } from '@/components/PurchaseHistory';
@@ -596,12 +597,20 @@ export function Home() {
                 <Link href="/help" className="text-sm text-muted-foreground hover:text-foreground transition-colors hidden sm:block">
                   Help
                 </Link>
+                <Link href="/account" className="text-sm text-muted-foreground hover:text-foreground transition-colors hidden sm:block">
+                  Auto top-up
+                </Link>
                 <UserButton>
                   <UserButton.MenuItems>
                     <UserButton.Link
                       label="Help"
                       labelIcon={<HelpCircle className="w-4 h-4" />}
                       href="/help"
+                    />
+                    <UserButton.Link
+                      label="Auto Top-up"
+                      labelIcon={<Zap className="w-4 h-4" />}
+                      href="/account"
                     />
                   </UserButton.MenuItems>
                   <UserButton.UserProfilePage

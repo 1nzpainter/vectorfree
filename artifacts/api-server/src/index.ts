@@ -5,6 +5,7 @@ import { logger } from "./lib/logger";
 import { pool } from "@workspace/db";
 import { seedArticles } from "./seed/seedArticles";
 import { startBlogCron } from "./cron/blogGenerator";
+import { startMonthlyCapResetCron } from "./cron/monthlyCapReset";
 
 async function runAppMigrations() {
   const sql = `
@@ -17,9 +18,44 @@ async function runAppMigrations() {
       last_error      TEXT,
       created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+
+    -- Auto top-up: extend users table
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS stripe_payment_method_id    TEXT;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS auto_topup_enabled          BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS auto_topup_threshold        INTEGER;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS auto_topup_amount           INTEGER;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS monthly_spend_cap_cents     INTEGER;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS monthly_auto_spent_cents    INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS monthly_auto_spent_reset_at DATE;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS monthly_cap_notified_at     DATE;
+
+    -- Auto top-up event log
+    CREATE TABLE IF NOT EXISTS auto_topup_events (
+      id                       SERIAL PRIMARY KEY,
+      clerk_user_id            TEXT        NOT NULL REFERENCES users(clerk_user_id),
+      amount_cents             INTEGER     NOT NULL,
+      tokens_added             INTEGER     NOT NULL,
+      status                   TEXT        NOT NULL,
+      stripe_payment_intent_id TEXT,
+      error_message            TEXT,
+      idempotency_key          TEXT,
+      created_at               TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    -- Backfill: add idempotency_key column to pre-existing tables
+    ALTER TABLE auto_topup_events ADD COLUMN IF NOT EXISTS idempotency_key TEXT;
+
+    -- Unique index on idempotency_key: serialises concurrent spend-triggered top-ups
+    CREATE UNIQUE INDEX IF NOT EXISTS auto_topup_events_idempotency_key_unique
+      ON auto_topup_events(idempotency_key)
+      WHERE idempotency_key IS NOT NULL;
+
+    CREATE UNIQUE INDEX IF NOT EXISTS auto_topup_events_pi_id_unique
+      ON auto_topup_events(stripe_payment_intent_id)
+      WHERE stripe_payment_intent_id IS NOT NULL;
   `;
   await pool.query(sql);
-  logger.info("App migrations applied — pending_webhook_events table ready");
+  logger.info("App migrations applied");
 }
 
 async function initStripe() {
@@ -81,6 +117,7 @@ await initStripe();
 // Seed starter articles then start the daily generator
 seedArticles().catch((err) => logger.error({ err }, "Article seed failed"));
 startBlogCron();
+startMonthlyCapResetCron();
 
 app.listen(port, (err) => {
   if (err) {
