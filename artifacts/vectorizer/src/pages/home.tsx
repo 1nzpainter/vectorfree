@@ -1170,6 +1170,38 @@ export function Home() {
               </div>
             </button>
 
+            {/* Free option: Google review */}
+            {!reviewClaimUsed && (
+              <>
+                <div className="relative flex items-center gap-2 py-1">
+                  <div className="flex-1 h-px bg-border" />
+                  <span className="text-xs text-muted-foreground">or get tokens free</span>
+                  <div className="flex-1 h-px bg-border" />
+                </div>
+                <button
+                  className="w-full flex items-center justify-between p-4 rounded-lg border border-border hover:border-primary/50 hover:bg-primary/5 transition-colors text-left"
+                  onClick={async () => {
+                    const url = import.meta.env.VITE_GOOGLE_REVIEW_URL as string | undefined;
+                    if (url) window.open(url, '_blank', 'noopener');
+                    await claimReview();
+                    setShowTokenShop(false);
+                  }}
+                >
+                  <div>
+                    <p className="font-semibold text-sm flex items-center gap-1.5">
+                      <Star className="w-3.5 h-3.5 text-primary fill-primary" />
+                      Leave a Google review
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-0.5">Earn 3 free tokens instantly</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="font-bold text-primary text-lg leading-none">Free</p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">3 tokens</p>
+                  </div>
+                </button>
+              </>
+            )}
+
             <p className="text-xs text-muted-foreground text-center pt-1">
               Secured by Stripe · No subscription · Pay as you go
             </p>
