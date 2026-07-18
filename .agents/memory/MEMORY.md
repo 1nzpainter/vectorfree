@@ -1,0 +1,1 @@
+- [Blog generator architecture](blog-generator.md) — daily AI blog pipeline: DB → API → React hook → prerender; Google quality safeguards baked into LLM prompt

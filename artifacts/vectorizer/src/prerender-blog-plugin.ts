@@ -6,11 +6,11 @@
  * every article route so AI answer engines (ChatGPT, Perplexity, etc.)
  * and regular crawlers can index the article text without needing JS.
  *
- * How: During writeBundle, we compile articles.ts with esbuild (already a
- * Vite dependency), import the compiled module to get article data, then
- * write one HTML file per route into the dist output directory. The app
- * still uses createRoot (not hydrateRoot), so React simply replaces the
- * pre-rendered content when JS loads — no hydration mismatch.
+ * How: During writeBundle, we query the articles table directly (using pg)
+ * to get all published articles — including AI-generated ones — then write
+ * one HTML file per route. The app still uses createRoot (not hydrateRoot),
+ * so React replaces pre-rendered content when JS loads (no hydration mismatch).
+ * Falls back to the static articles.ts seed data if the DB is unreachable.
  */
 
 import path from 'path';
@@ -20,6 +20,44 @@ import os from 'os';
 import { transformWithEsbuild, type Plugin, type ViteDevServer } from 'vite';
 import { injectArticleMetadata, injectBlogListingMetadata } from './prerender-blog';
 import type { Article } from './data/articles';
+
+/** Fetch all published articles from the DB using a direct pg connection. */
+async function fetchArticlesFromDb(): Promise<Article[]> {
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) return [];
+  try {
+    // Dynamic import so pg isn't bundled into the browser build
+    const { Pool } = await import('pg' as any);
+    const pool = new Pool({ connectionString, max: 1 });
+    try {
+      const result = await pool.query<{
+        slug: string; title: string; meta_description: string;
+        publish_date: string; updated_date: string | null;
+        excerpt: string; sections: Article['sections']; related_slugs: string[] | null;
+      }>(
+        `SELECT slug, title, meta_description, publish_date, updated_date,
+                excerpt, sections, related_slugs
+         FROM articles WHERE status = 'published'
+         ORDER BY publish_date DESC`
+      );
+      return result.rows.map((r) => ({
+        slug: r.slug,
+        title: r.title,
+        metaDescription: r.meta_description,
+        publishDate: r.publish_date,
+        updatedDate: r.updated_date ?? undefined,
+        excerpt: r.excerpt,
+        sections: r.sections,
+        relatedSlugs: r.related_slugs ?? undefined,
+      }));
+    } finally {
+      await pool.end();
+    }
+  } catch (err) {
+    console.warn('[prerender-blog] DB query failed, falling back to static articles:', err);
+    return [];
+  }
+}
 
 // Single source of truth for the production URL — keeps canonical tags and OG
 // metadata consistent between dev-middleware output and build-time HTML files.
@@ -284,31 +322,35 @@ export function prerenderBlogPlugin(): Plugin {
     },
 
     async writeBundle() {
-      // ── 1. Transpile articles.ts to ESM using Vite's esbuild wrapper ─────
-      // Using transformWithEsbuild (not regex) so type annotations are stripped
-      // by a proper parser — string literals containing ": word" are untouched.
-      const articlesTs = path.resolve(import.meta.dirname, 'data/articles.ts');
-      const raw = fs.readFileSync(articlesTs, 'utf-8');
+      // ── 1. Load articles: DB first, fall back to static articles.ts ───────
+      let articles: Article[] = await fetchArticlesFromDb();
 
-      const { code: js } = await transformWithEsbuild(raw, articlesTs, {
-        loader: 'ts',
-        format: 'esm',
-        target: 'node18',
-      });
+      if (articles.length === 0) {
+        // DB unavailable or empty — compile and import the static seed file
+        const articlesTs = path.resolve(import.meta.dirname, 'data/articles.ts');
+        const raw = fs.readFileSync(articlesTs, 'utf-8');
+        const { code: js } = await transformWithEsbuild(raw, articlesTs, {
+          loader: 'ts',
+          format: 'esm',
+          target: 'node18',
+        });
+        const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'prerender-'));
+        const tmpFile = path.join(tmpDir, 'articles.mjs');
+        fs.writeFileSync(tmpFile, js, 'utf-8');
+        const mod = (await import(tmpFile)) as { articles: Article[] };
+        articles = mod.articles;
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+        this.info(`prerender-blog: DB unavailable, using ${articles.length} static articles`);
+      } else {
+        this.info(`prerender-blog: loaded ${articles.length} articles from DB`);
+      }
 
-      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'prerender-'));
-      const tmpFile = path.join(tmpDir, 'articles.mjs');
-      fs.writeFileSync(tmpFile, js, 'utf-8');
-
-      // ── 2. Import the compiled module ─────────────────────────────────
-      const { articles } = (await import(tmpFile)) as { articles: Article[] };
-
-      // ── 3. Read the built index.html for asset tags ───────────────────
+      // ── 2. Read the built index.html for asset tags ───────────────────
       const indexHtmlPath = path.join(outDir, 'index.html');
       const indexHtml = fs.readFileSync(indexHtmlPath, 'utf-8');
       const assetTags = extractAssetTags(indexHtml);
 
-      // ── 4. Write /blog/index.html ──────────────────────────────────────
+      // ── 3. Write /blog/index.html ──────────────────────────────────────
       const blogDir = path.join(outDir, 'blog');
       fs.mkdirSync(blogDir, { recursive: true });
       fs.writeFileSync(
@@ -318,7 +360,7 @@ export function prerenderBlogPlugin(): Plugin {
       );
       this.info(`prerender-blog: wrote blog/index.html`);
 
-      // ── 5. Write /blog/[slug]/index.html for each article ─────────────
+      // ── 4. Write /blog/[slug]/index.html for each article ─────────────
       for (const article of articles) {
         const slugDir = path.join(blogDir, article.slug);
         fs.mkdirSync(slugDir, { recursive: true });
@@ -330,7 +372,7 @@ export function prerenderBlogPlugin(): Plugin {
         this.info(`prerender-blog: wrote blog/${article.slug}/index.html`);
       }
 
-      // ── 6. Generate sitemap.xml ────────────────────────────────────────
+      // ── 5. Generate sitemap.xml ────────────────────────────────────────
       const sitemapEntries: string[] = [
         `  <url>\n    <loc>${SITE_URL}/</loc>\n    <changefreq>weekly</changefreq>\n    <priority>1.0</priority>\n  </url>`,
         `  <url>\n    <loc>${SITE_URL}/blog</loc>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>`,
@@ -356,8 +398,6 @@ export function prerenderBlogPlugin(): Plugin {
       fs.writeFileSync(path.join(outDir, 'sitemap.xml'), sitemapXml, 'utf-8');
       this.info(`prerender-blog: wrote sitemap.xml (${articles.length} articles)`);
 
-      // ── 7. Clean up temp files ─────────────────────────────────────────
-      fs.rmSync(tmpDir, { recursive: true, force: true });
     },
   };
 }

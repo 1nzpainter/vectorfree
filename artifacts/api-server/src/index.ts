@@ -3,6 +3,8 @@ import { getStripeSync } from "./stripeClient";
 import app from "./app";
 import { logger } from "./lib/logger";
 import { pool } from "@workspace/db";
+import { seedArticles } from "./seed/seedArticles";
+import { startBlogCron } from "./cron/blogGenerator";
 
 async function runAppMigrations() {
   const sql = `
@@ -75,6 +77,10 @@ const port = Number(rawPort);
 if (Number.isNaN(port) || port <= 0) throw new Error(`Invalid PORT value: "${rawPort}"`);
 
 await initStripe();
+
+// Seed starter articles then start the daily generator
+seedArticles().catch((err) => logger.error({ err }, "Article seed failed"));
+startBlogCron();
 
 app.listen(port, (err) => {
   if (err) {

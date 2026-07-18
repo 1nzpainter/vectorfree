@@ -1,23 +1,21 @@
 import { Link } from 'wouter';
 import { ArrowRight, BookOpen } from 'lucide-react';
-import { articles } from '@/data/articles';
+import { useArticles } from '@/hooks/useArticles';
 import { Seo } from '@/components/seo';
 
 const SITE_URL = (import.meta.env.VITE_SITE_URL as string | undefined) ?? 'https://vector.free';
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
 
 export function BlogPage() {
+  const { articles, loading } = useArticles();
+
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'Blog',
     name: 'VectorFree Blog',
     description: 'Guides, tips, and explainers about SVG, image vectorization, and vector graphics for designers and developers.',
     url: `${SITE_URL}/blog`,
-    publisher: {
-      '@type': 'Organization',
-      name: 'VectorFree',
-      url: SITE_URL,
-    },
+    publisher: { '@type': 'Organization', name: 'VectorFree', url: SITE_URL },
     blogPost: articles.map((a) => ({
       '@type': 'BlogPosting',
       headline: a.title,
@@ -43,10 +41,7 @@ export function BlogPage() {
             <img src="/logo.svg" alt="" className="w-7 h-7" />
             <span className="font-semibold text-foreground">VectorFree</span>
           </Link>
-          <Link
-            href={`${BASE}/`}
-            className="text-sm text-muted-foreground hover:text-foreground transition-colors"
-          >
+          <Link href={`${BASE}/`} className="text-sm text-muted-foreground hover:text-foreground transition-colors">
             ← Back to app
           </Link>
         </div>
@@ -58,9 +53,7 @@ export function BlogPage() {
           <BookOpen className="w-5 h-5" />
           <span className="text-sm font-medium uppercase tracking-wider">Learn</span>
         </div>
-        <h1 className="text-4xl font-bold tracking-tight mb-4">
-          SVG & Vectorization Guides
-        </h1>
+        <h1 className="text-4xl font-bold tracking-tight mb-4">SVG & Vectorization Guides</h1>
         <p className="text-lg text-muted-foreground max-w-2xl">
           Practical answers to the most common questions about converting images to SVG,
           working with vector files, and getting clean results every time.
@@ -69,56 +62,59 @@ export function BlogPage() {
 
       {/* Article grid */}
       <main className="w-full max-w-3xl mx-auto px-4 md:px-8 pb-20 flex-1">
-        <div className="grid gap-6">
-          {articles.map((article) => (
-            <article
-              key={article.slug}
-              className="group bg-card border border-border rounded-xl p-6 hover:border-primary/40 hover:bg-card/80 transition-all"
-            >
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex-1 min-w-0">
-                  <time
-                    dateTime={article.publishDate}
-                    className="text-xs text-muted-foreground mb-2 block"
+        {loading ? (
+          <div className="grid gap-6">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="bg-card border border-border rounded-xl p-6 animate-pulse">
+                <div className="h-3 bg-muted rounded w-24 mb-3" />
+                <div className="h-5 bg-muted rounded w-3/4 mb-3" />
+                <div className="h-4 bg-muted rounded w-full mb-1" />
+                <div className="h-4 bg-muted rounded w-2/3" />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="grid gap-6">
+            {articles.map((article) => (
+              <article
+                key={article.slug}
+                className="group bg-card border border-border rounded-xl p-6 hover:border-primary/40 hover:bg-card/80 transition-all"
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex-1 min-w-0">
+                    <time dateTime={article.publishDate} className="text-xs text-muted-foreground mb-2 block">
+                      {new Date(article.publishDate).toLocaleDateString('en-US', {
+                        year: 'numeric', month: 'long', day: 'numeric',
+                      })}
+                    </time>
+                    <h2 className="text-lg font-semibold text-foreground mb-2 group-hover:text-primary transition-colors">
+                      <Link href={`${BASE}/blog/${article.slug}`}>{article.title}</Link>
+                    </h2>
+                    <p className="text-sm text-muted-foreground line-clamp-2">{article.excerpt}</p>
+                  </div>
+                  <Link
+                    href={`${BASE}/blog/${article.slug}`}
+                    className="shrink-0 p-2 rounded-lg text-muted-foreground group-hover:text-primary group-hover:bg-primary/10 transition-all"
+                    aria-label={`Read ${article.title}`}
                   >
-                    {new Date(article.publishDate).toLocaleDateString('en-US', {
-                      year: 'numeric',
-                      month: 'long',
-                      day: 'numeric',
-                    })}
-                  </time>
-                  <h2 className="text-lg font-semibold text-foreground mb-2 group-hover:text-primary transition-colors">
-                    <Link href={`${BASE}/blog/${article.slug}`}>
-                      {article.title}
-                    </Link>
-                  </h2>
-                  <p className="text-sm text-muted-foreground line-clamp-2">
-                    {article.excerpt}
-                  </p>
+                    <ArrowRight className="w-5 h-5" />
+                  </Link>
                 </div>
-                <Link
-                  href={`${BASE}/blog/${article.slug}`}
-                  className="shrink-0 p-2 rounded-lg text-muted-foreground group-hover:text-primary group-hover:bg-primary/10 transition-all"
-                  aria-label={`Read ${article.title}`}
-                >
-                  <ArrowRight className="w-5 h-5" />
-                </Link>
-              </div>
 
-              {/* Topics preview */}
-              <div className="mt-4 flex flex-wrap gap-2">
-                {article.sections.slice(0, 3).map((s, i) => (
-                  <span
-                    key={i}
-                    className="text-xs px-2.5 py-1 bg-muted/50 text-muted-foreground rounded-full truncate max-w-[260px]"
-                  >
-                    {s.question.replace(/\?$/, '')}
-                  </span>
-                ))}
-              </div>
-            </article>
-          ))}
-        </div>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {article.sections.slice(0, 3).map((s, i) => (
+                    <span
+                      key={i}
+                      className="text-xs px-2.5 py-1 bg-muted/50 text-muted-foreground rounded-full truncate max-w-[260px]"
+                    >
+                      {s.question.replace(/\?$/, '')}
+                    </span>
+                  ))}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
       </main>
 
       {/* Footer */}

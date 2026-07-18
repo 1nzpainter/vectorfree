@@ -4,6 +4,7 @@ import vectorizeRouter from "./vectorize";
 import tokensRouter from "./tokens";
 import checkoutRouter from "./checkout";
 import helpRouter from "./help";
+import blogRouter from "./blog";
 
 const router: IRouter = Router();
 
@@ -12,5 +13,6 @@ router.use(vectorizeRouter);
 router.use(tokensRouter);
 router.use(checkoutRouter);
 router.use("/help", helpRouter);
+router.use(blogRouter);
 
 export default router;
