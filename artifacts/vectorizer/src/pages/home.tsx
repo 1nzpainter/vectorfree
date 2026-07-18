@@ -27,6 +27,7 @@ import {
 import { useAuth, UserButton } from '@clerk/react';
 import { useLocation, Link } from 'wouter';
 import { useTokens } from '@/hooks/use-tokens';
+import { trackSvgDownload, trackTokenPurchase } from '@/lib/gtag';
 import { LogoTracer } from '@/components/logo-tracer';
 import {
   Dialog,
@@ -85,6 +86,8 @@ export function Home() {
   const [paymentSuccess, setPaymentSuccess] = useState(false);
   // Balance snapshot saved before checkout; non-null means we're waiting for webhook credit
   const [waitingForPayment, setWaitingForPayment] = useState<number | null>(null);
+  // Pack type saved before checkout so we can fire a value-based purchase conversion on return
+  const [pendingPack, setPendingPack] = useState<'small' | 'large' | null>(null);
 
   // Step 1 — Detect Stripe redirect, record pre-checkout balance from sessionStorage
   useEffect(() => {
@@ -93,7 +96,10 @@ export function Home() {
       window.history.replaceState({}, '', window.location.pathname);
       const saved = sessionStorage.getItem('preCheckoutBalance');
       sessionStorage.removeItem('preCheckoutBalance');
+      const pack = sessionStorage.getItem('checkoutPack') as 'small' | 'large' | null;
+      sessionStorage.removeItem('checkoutPack');
       setWaitingForPayment(saved !== null ? parseInt(saved, 10) : 0);
+      if (pack === 'small' || pack === 'large') setPendingPack(pack);
     }
     return undefined;
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -117,11 +123,16 @@ export function Home() {
     if (tokenBalance > waitingForPayment) {
       setWaitingForPayment(null);
       setPaymentSuccess(true);
+      // Fire Google Ads purchase conversion with the pack value
+      if (pendingPack) {
+        trackTokenPurchase(pendingPack);
+        setPendingPack(null);
+      }
       const t = setTimeout(() => setPaymentSuccess(false), 6000);
       return () => clearTimeout(t);
     }
     return undefined;
-  }, [tokenBalance, waitingForPayment]);
+  }, [tokenBalance, waitingForPayment, pendingPack]);
 
   const handleGatedDownload = useCallback(async (downloadFn: () => void, svgString?: string, filename?: string) => {
     if (!isSignedIn) {
@@ -136,6 +147,7 @@ export function Home() {
       const res = await spendToken();
       if (res.ok) {
         downloadFn();
+        trackSvgDownload();
         if (!reviewClaimUsed) setShowReviewBanner(true);
       } else if (res.requiresPurchase) {
         setShowTokenShop(true);
@@ -150,10 +162,11 @@ export function Home() {
   }, [isSignedIn, reviewClaimUsed, spendToken, setLocation, toast]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleCheckout = async (pack: 'small' | 'large') => {
-    // Save current balance so we can verify webhook credit on return
+    // Save current balance and pack so we can verify webhook credit and track purchase on return
     if (tokenBalance !== null) {
       sessionStorage.setItem('preCheckoutBalance', String(tokenBalance));
     }
+    sessionStorage.setItem('checkoutPack', pack);
     setIsCheckingOut(pack);
     try {
       const url = await startCheckout(pack);
