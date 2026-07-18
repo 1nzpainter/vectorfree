@@ -160,6 +160,60 @@
 .cl-devBrowser,
 .cl-badge[class*="dev"] { display: none !important; }
 
+/* ── Clerk dark-theme text overrides ──────────────────────────────────────
+   The dark baseTheme hardcodes opacity on many surfaces so variable
+   overrides alone don't work. Target the stable .cl-* class names directly.
+   ─────────────────────────────────────────────────────────────────────── */
+
+/* Modal / card chrome */
+.cl-modalContent,
+.cl-card,
+.cl-userProfile-root {
+  background-color: #13132a !important;
+}
+
+/* All headings and body text */
+.cl-headerTitle,
+.cl-headerSubtitle,
+.cl-profileSectionTitle,
+.cl-profileSectionTitleText,
+.cl-pageHeaderTitle,
+.cl-breadcrumbsItemText,
+.cl-navbarMobileMenuButton,
+.cl-navbarButton,
+.cl-navbarButtonText {
+  color: #ffffff !important;
+}
+
+/* Secondary / muted text (section labels, descriptions) */
+.cl-profileSectionContent,
+.cl-formFieldHintText,
+.cl-identityPreviewText,
+.cl-userPreviewSecondaryIdentifier {
+  color: #c8c8e8 !important;
+}
+
+/* Email row and other accordion rows */
+.cl-accordionTriggerButton,
+.cl-accordionTriggerButton span,
+.cl-userPreviewMainIdentifier {
+  color: #f0f0ff !important;
+}
+
+/* Close / action icon buttons */
+.cl-modalCloseButton,
+.cl-modalCloseButton svg,
+.cl-navbarMobileMenuButton svg {
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+}
+
+/* "···" kebab menu and other icon buttons inside rows */
+.cl-profileSectionItemMenu,
+.cl-profileSectionItemMenu svg {
+  color: #c8c8e8 !important;
+}
+
 .checkerboard {
   background-color: #0b0f19;
   background-image: 
