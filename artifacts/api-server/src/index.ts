@@ -53,9 +53,20 @@ async function runAppMigrations() {
     CREATE UNIQUE INDEX IF NOT EXISTS auto_topup_events_pi_id_unique
       ON auto_topup_events(stripe_payment_intent_id)
       WHERE stripe_payment_intent_id IS NOT NULL;
+
+    -- API keys for programmatic access
+    CREATE TABLE IF NOT EXISTS api_keys (
+      id            SERIAL PRIMARY KEY,
+      clerk_user_id TEXT        NOT NULL,
+      label         TEXT        NOT NULL,
+      key_hash      TEXT        NOT NULL UNIQUE,
+      key_prefix    TEXT        NOT NULL,
+      created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      last_used_at  TIMESTAMPTZ
+    );
   `;
   await pool.query(sql);
-  logger.info("App migrations applied");
+  logger.info("App migrations applied — pending_webhook_events + auto_topup + api_keys tables ready");
 }
 
 async function initStripe() {

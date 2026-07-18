@@ -26,6 +26,7 @@ import {
   ShoppingBag,
   HelpCircle,
   Zap,
+  Key,
 } from 'lucide-react';
 import { useAuth, UserButton } from '@clerk/react';
 import { PurchaseHistory } from '@/components/PurchaseHistory';
@@ -67,22 +68,23 @@ import {
 type AppState = 'upload' | 'settings' | 'processing' | 'result';
 
 export function Home() {
+  // ── Auth & token state — must be before useVectorizer so we can pass getToken ──
+  const { isSignedIn, getToken } = useAuth();
+
   const { 
     isProcessing, 
     isRetracing,
     progress, 
     result, 
-    error, 
+    error,
+    requiresPurchase: vectorizeRequiresPurchase,
     vectorize,
     retrace,
     downloadSvg, 
     reset 
-  } = useVectorizer();
-
-  // ── Auth & token state ────────────────────────────────────────────────────
-  const { isSignedIn } = useAuth();
+  } = useVectorizer(getToken);
   const [, setLocation] = useLocation();
-  const { tokenBalance, reviewClaimUsed, spendToken, startCheckout, claimReview, refetch: refetchTokens } = useTokens();
+  const { tokenBalance, reviewClaimUsed, startCheckout, claimReview, refetch: refetchTokens } = useTokens();
 
   const { toast } = useToast();
   const [showTokenShop, setShowTokenShop] = useState(false);
@@ -213,6 +215,8 @@ export function Home() {
     return undefined;
   }, [tokenBalance, waitingForPayment, pendingPack, pendingSessionId, packFetchPending]);
 
+  // Token is now spent at vectorize time, so download and copy are free.
+  // We still check sign-in as a belt-and-suspender (vectorize itself requires auth).
   const handleGatedDownload = useCallback(async (downloadFn: () => void, svgString?: string, filename?: string) => {
     if (!isSignedIn) {
       if (svgString && filename) {
@@ -221,58 +225,24 @@ export function Home() {
       setLocation('/sign-in');
       return;
     }
-    setIsSpending(true);
-    try {
-      const res = await spendToken();
-      if (res.ok) {
-        downloadFn();
-        trackSvgDownload();
-        setBurstKey(k => k + 1);
-        if (!reviewClaimUsed) setShowReviewBanner(true);
-      } else if ((res as any).unauthorized) {
-        // Session expired between page load and click — send to sign-in
-        if (svgString && filename) {
-          sessionStorage.setItem('pendingDownload', JSON.stringify({ svgString, filename }));
-        }
-        setLocation('/sign-in');
-      } else if (res.requiresPurchase) {
-        setShowTokenShop(true);
-      } else {
-        toast({ title: 'Download failed', description: 'Something went wrong. Please try again.', variant: 'destructive' });
-      }
-    } catch {
-      toast({ title: 'Download failed', description: 'Could not reach the server. Check your connection and try again.', variant: 'destructive' });
-    } finally {
-      setIsSpending(false);
-    }
-  }, [isSignedIn, reviewClaimUsed, spendToken, setLocation, toast]); // eslint-disable-line react-hooks/exhaustive-deps
+    downloadFn();
+    trackSvgDownload();
+    setBurstKey(k => k + 1);
+  }, [isSignedIn, setLocation]);
 
   const handleGatedCopy = useCallback(async (svgString: string) => {
     if (!isSignedIn) {
       setLocation('/sign-in');
       return;
     }
-    setIsSpending(true);
     try {
-      const res = await spendToken();
-      if (res.ok) {
-        await navigator.clipboard.writeText(svgString);
-        toast({ title: 'SVG code copied', description: 'Paste it anywhere you need it.' });
-        setBurstKey(k => k + 1);
-        if (!reviewClaimUsed) setShowReviewBanner(true);
-      } else if ((res as any).unauthorized) {
-        setLocation('/sign-in');
-      } else if (res.requiresPurchase) {
-        setShowTokenShop(true);
-      } else {
-        toast({ title: 'Copy failed', description: 'Something went wrong. Please try again.', variant: 'destructive' });
-      }
+      await navigator.clipboard.writeText(svgString);
+      toast({ title: 'SVG code copied', description: 'Paste it anywhere you need it.' });
+      setBurstKey(k => k + 1);
     } catch {
       toast({ title: 'Copy failed', description: 'Could not reach the server. Check your connection and try again.', variant: 'destructive' });
-    } finally {
-      setIsSpending(false);
     }
-  }, [isSignedIn, reviewClaimUsed, spendToken, setLocation, toast]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isSignedIn, setLocation, toast]);
 
   const handleCheckout = async (pack: 'small' | 'large') => {
     // Save current balance and pack so we can verify webhook credit and track purchase on return
@@ -377,10 +347,18 @@ export function Home() {
   useEffect(() => {
     if (result && !isProcessing) {
       setAppState('result');
-    } else if (error && !isProcessing) {
+      // Token was spent at vectorize time — refresh balance and optionally show review banner
+      refetchTokens();
+      if (!reviewClaimUsed) setShowReviewBanner(true);
+    } else if ((error || vectorizeRequiresPurchase) && !isProcessing) {
       setAppState('settings'); // Fallback to settings on error
     }
-  }, [result, error, isProcessing]);
+  }, [result, error, vectorizeRequiresPurchase, isProcessing]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Show token shop when vectorize is rejected for insufficient tokens
+  useEffect(() => {
+    if (vectorizeRequiresPurchase) setShowTokenShop(true);
+  }, [vectorizeRequiresPurchase]);
 
   const handleReset = () => {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
@@ -600,6 +578,9 @@ export function Home() {
                 <Link href="/account" className="text-sm text-muted-foreground hover:text-foreground transition-colors hidden sm:block">
                   Auto top-up
                 </Link>
+                <Link href="/developer" className="text-sm text-muted-foreground hover:text-foreground transition-colors hidden sm:block">
+                  API
+                </Link>
                 <UserButton>
                   <UserButton.MenuItems>
                     <UserButton.Link
@@ -611,6 +592,11 @@ export function Home() {
                       label="Auto Top-up"
                       labelIcon={<Zap className="w-4 h-4" />}
                       href="/account"
+                    />
+                    <UserButton.Link
+                      label="Developer API"
+                      labelIcon={<Key className="w-4 h-4" />}
+                      href="/developer"
                     />
                   </UserButton.MenuItems>
                   <UserButton.UserProfilePage

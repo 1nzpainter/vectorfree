@@ -26,6 +26,7 @@ async function postVectorize(
   file: File,
   opts: VectorizerOptions,
   smoothingLevel: number,
+  getToken?: () => Promise<string | null>,
   signal?: AbortSignal,
 ): Promise<{ svg: string; wasInverted: boolean }> {
   const form = new FormData();
@@ -35,10 +36,20 @@ async function postVectorize(
   form.append('colorCount', String(opts.colorCount));
   form.append('smoothingLevel', String(smoothingLevel));
 
-  const response = await fetch('/api/vectorize', { method: 'POST', body: form, signal });
+  const token = getToken ? await getToken() : null;
+  const headers: Record<string, string> = {};
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+
+  const response = await fetch('/api/vectorize', { method: 'POST', body: form, signal, headers });
 
   if (!response.ok) {
     const body = await response.json().catch(() => ({ error: 'Server error' }));
+    // Surface 402 so callers can open the token shop
+    if (response.status === 402) {
+      const err: any = new Error(body.error ?? 'Insufficient tokens');
+      err.requiresPurchase = true;
+      throw err;
+    }
     throw new Error(body.error ?? `Server returned ${response.status}`);
   }
 
@@ -47,12 +58,13 @@ async function postVectorize(
   return { svg, wasInverted };
 }
 
-export function useVectorizer() {
+export function useVectorizer(getToken?: () => Promise<string | null>) {
   const [isProcessing, setIsProcessing] = useState(false);
   const [isRetracing, setIsRetracing] = useState(false);
   const [progress, setProgress] = useState(0);
   const [result, setResult] = useState<VectorizerResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [requiresPurchase, setRequiresPurchase] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
   const vectorize = useCallback(async (file: File, opts: VectorizerOptions) => {
@@ -63,6 +75,7 @@ export function useVectorizer() {
     setIsProcessing(true);
     setError(null);
     setResult(null);
+    setRequiresPurchase(false);
     setProgress(10);
 
     let fakeP = 10;
@@ -73,7 +86,7 @@ export function useVectorizer() {
 
     try {
       setProgress(30);
-      const { svg, wasInverted } = await postVectorize(file, opts, opts.smoothingLevel, ctrl.signal);
+      const { svg, wasInverted } = await postVectorize(file, opts, opts.smoothingLevel, getToken, ctrl.signal);
       clearInterval(ticker);
       setProgress(100);
 
@@ -91,18 +104,22 @@ export function useVectorizer() {
     } catch (e) {
       clearInterval(ticker);
       if ((e as Error).name === 'AbortError') return;
+      if ((e as any).requiresPurchase) {
+        setRequiresPurchase(true);
+        return;
+      }
       setError(e instanceof Error ? e.message : 'Vectorization failed');
     } finally {
       setIsProcessing(false);
     }
-  }, []);
+  }, [getToken]);
 
   /** Re-trace with a new smoothing level only — does not reset the result view */
   const retrace = useCallback(async (smoothingLevel: number) => {
     if (!result) return;
     setIsRetracing(true);
     try {
-      const { svg, wasInverted } = await postVectorize(result.originalFile, result.savedOptions, smoothingLevel);
+      const { svg, wasInverted } = await postVectorize(result.originalFile, result.savedOptions, smoothingLevel, getToken);
       setResult(prev => prev ? {
         ...prev,
         svgString: svg,
@@ -115,7 +132,7 @@ export function useVectorizer() {
     } finally {
       setIsRetracing(false);
     }
-  }, [result]);
+  }, [result, getToken]);
 
   const downloadSvg = useCallback((svgString: string, filename: string) => {
     const blob = new Blob([svgString], { type: 'image/svg+xml' });
@@ -134,8 +151,9 @@ export function useVectorizer() {
     if (result?.originalUrl) URL.revokeObjectURL(result.originalUrl);
     setResult(null);
     setError(null);
+    setRequiresPurchase(false);
     setProgress(0);
   }, [result]);
 
-  return { isProcessing, isRetracing, progress, result, error, vectorize, retrace, downloadSvg, reset };
+  return { isProcessing, isRetracing, progress, result, error, requiresPurchase, vectorize, retrace, downloadSvg, reset };
 }

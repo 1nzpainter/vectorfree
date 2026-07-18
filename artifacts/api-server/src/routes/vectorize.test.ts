@@ -8,7 +8,7 @@
  * Test images are generated programmatically with Jimp — no fixture files needed.
  */
 
-import { describe, it, expect, beforeAll, vi } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
 import express, { type Request, type Response, type NextFunction } from "express";
 import request from "supertest";
 import Jimp from "jimp";
@@ -413,8 +413,84 @@ describe("Input validation", () => {
 });
 
 // ---------------------------------------------------------------------------
-// NOTE: /api/vectorize intentionally has NO auth and NO token gate.
-// Vectorization is free for everyone; tokens are only spent at download time
-// (handled client-side via the spend-token API). requireAuth and deductToken
-// are defined in vectorize.ts but are deliberately NOT applied to this route.
-// Auth and token-gate tests belong in tokens.test.ts, not here.
+describe("Token billing guarantees", () => {
+  beforeEach(() => {
+    // Clear call counts while keeping the mock implementation
+    (mockDb.update as ReturnType<typeof vi.fn>).mockClear();
+    mockDeductResult.rows = [{ tokenBalance: 4 }]; // reset to success
+  });
+
+  it("does not charge for a missing-image request (400 → 0 db.update calls)", async () => {
+    const res = await request(app).post("/api/vectorize").field("palette", "color");
+    expect(res.status).toBe(400);
+    expect(mockDb.update).not.toHaveBeenCalled();
+  });
+
+  it("tries deductToken but does not refund when balance is 0 (402 → 1 db.update call)", async () => {
+    mockDeductResult.rows = [];
+    const res = await request(app)
+      .post("/api/vectorize")
+      .field("palette", "blackwhite")
+      .field("detail", "low")
+      .attach("image", lightBuf, { filename: "light.png", contentType: "image/png" });
+    expect(res.status).toBe(402);
+    // deductToken tried once (update called), but failed → no refund call
+    expect(mockDb.update).toHaveBeenCalledTimes(1);
+  });
+
+  it("deducts exactly one token on successful vectorization (200 → 1 db.update call)", async () => {
+    const res = await request(app)
+      .post("/api/vectorize")
+      .field("palette", "blackwhite")
+      .field("detail", "low")
+      .attach("image", lightBuf, { filename: "light.png", contentType: "image/png" });
+    expect(res.status).toBe(200);
+    expect(mockDb.update).toHaveBeenCalledTimes(1); // deduct only, no refund
+  });
+
+  it("refunds the token when vectorization throws (500 → 2 db.update calls)", async () => {
+    const readSpy = vi.spyOn(Jimp, "read").mockRejectedValueOnce(new Error("forced Jimp failure"));
+    const res = await request(app)
+      .post("/api/vectorize")
+      .field("palette", "blackwhite")
+      .field("detail", "low")
+      .attach("image", lightBuf, { filename: "light.png", contentType: "image/png" });
+    expect(res.status).toBe(500);
+    // deductToken (1st call) + refundToken (2nd call)
+    expect(mockDb.update).toHaveBeenCalledTimes(2);
+    readSpy.mockRestore();
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe("Authentication and token gate", () => {
+  it("returns 401 when no auth session is present", async () => {
+    const { getAuth } = await import("@clerk/express");
+    (getAuth as ReturnType<typeof vi.fn>).mockReturnValueOnce({ userId: null });
+
+    const res = await request(app)
+      .post("/api/vectorize")
+      .field("palette", "blackwhite")
+      .field("detail", "low")
+      .attach("image", lightBuf, { filename: "light.png", contentType: "image/png" });
+
+    expect(res.status).toBe(401);
+  });
+
+  it("returns 402 when the user has no tokens", async () => {
+    // Simulate deductToken returning empty array (balance was 0, WHERE token_balance > 0 matched nothing)
+    mockDeductResult.rows = [];
+
+    const res = await request(app)
+      .post("/api/vectorize")
+      .field("palette", "blackwhite")
+      .field("detail", "low")
+      .attach("image", lightBuf, { filename: "light.png", contentType: "image/png" });
+
+    expect(res.status).toBe(402);
+    expect(res.body).toMatchObject({ ok: false, requiresPurchase: true });
+
+    // Restore for subsequent tests
+    mockDeductResult.rows = [{ tokenBalance: 4 }];
+  });
+});

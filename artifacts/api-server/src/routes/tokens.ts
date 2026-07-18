@@ -6,24 +6,44 @@ import { maybeAutoTopup } from '../lib/autoTopup';
 
 const router = Router();
 
+/**
+ * requireAuth — accepts either a Clerk browser session or an API key
+ * (resolved earlier by apiKeyAuthMiddleware into req.apiUserId).
+ * Clerk takes priority so web-UI flows are unaffected.
+ */
 function requireAuth(req: any, res: any, next: any) {
+  // 1. Try Clerk session
   const auth = getAuth(req);
-  const userId = auth?.userId;
-  if (!userId) { res.status(401).json({ error: 'Unauthorized' }); return; }
-  req.userId = userId;
-  next();
+  const clerkUserId = auth?.userId;
+  if (clerkUserId) {
+    req.userId = clerkUserId;
+    next();
+    return;
+  }
+  // 2. Fall back to API key auth (set by apiKeyAuthMiddleware)
+  const apiUserId = req.apiUserId as string | undefined;
+  if (apiUserId) {
+    req.userId = apiUserId;
+    next();
+    return;
+  }
+  res.status(401).json({ error: 'Unauthorized' });
 }
 
 /**
  * Get or create a user row by clerk user ID.
- * Uses ON CONFLICT DO NOTHING so concurrent calls (e.g. /session + /spend-token
- * firing simultaneously right after sign-up) can never produce a duplicate-key crash.
+ * Uses ON CONFLICT DO NOTHING with RETURNING so:
+ *   - If the row is new: RETURNING gives us the newly-inserted row (no extra SELECT).
+ *   - If the row already existed: RETURNING is empty, so we SELECT to get the row.
+ * Concurrent calls can never produce a duplicate-key crash.
  */
 async function getOrCreateUser(userId: string) {
-  await db
+  const inserted = await db
     .insert(users)
     .values({ clerkUserId: userId })
-    .onConflictDoNothing();
+    .onConflictDoNothing()
+    .returning();
+  if (inserted.length > 0) return inserted[0];
   const [user] = await db.select().from(users).where(eq(users.clerkUserId, userId));
   return user;
 }

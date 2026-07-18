@@ -9,6 +9,7 @@ import {
   clerkProxyMiddleware,
   getClerkProxyHost,
 } from "./middlewares/clerkProxyMiddleware";
+import { apiKeyAuthMiddleware } from "./middlewares/apiKeyAuth";
 import { WebhookHandlers } from "./webhookHandlers";
 import router from "./routes";
 import { logger } from "./lib/logger";
@@ -121,6 +122,10 @@ app.use(
     ),
   })),
 );
+
+// Resolve API key auth early (non-blocking — attaches req.apiUserId when a
+// valid Bearer key is present; routes decide whether to require it).
+app.use(apiKeyAuthMiddleware);
 
 app.use("/api/vectorize", vectorizeRateLimit);
 app.use("/api/spend-token", apiRateLimit);

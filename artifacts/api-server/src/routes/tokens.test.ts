@@ -70,8 +70,11 @@ const {
           state.insertOnConflictCalled = true;
           return Promise.resolve();
         }),
-        // getOrCreateUser uses onConflictDoNothing (silent upsert, no return value)
-        onConflictDoNothing: vi.fn(() => Promise.resolve()),
+        // getOrCreateUser calls .onConflictDoNothing().returning()
+        // Return state.insertResult so auto-create tests can supply the new user row.
+        onConflictDoNothing: vi.fn(() => ({
+          returning: vi.fn(() => Promise.resolve(state.insertResult)),
+        })),
       })),
     }));
     mockUpdate.mockImplementation(() => ({

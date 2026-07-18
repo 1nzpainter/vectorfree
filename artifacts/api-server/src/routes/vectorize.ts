@@ -10,12 +10,27 @@ import { eq, gt, and, sql } from "drizzle-orm";
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
 
+/**
+ * requireAuth — accepts Clerk session OR API key (resolved by apiKeyAuthMiddleware).
+ * Clerk takes priority so web-UI flows are unaffected.
+ */
 function requireAuth(req: Request, res: Response, next: NextFunction): void {
+  // 1. Try Clerk session
   const auth = getAuth(req);
-  const userId = auth?.userId;
-  if (!userId) { res.status(401).json({ error: "Unauthorized" }); return; }
-  (req as any).userId = userId;
-  next();
+  const clerkUserId = auth?.userId;
+  if (clerkUserId) {
+    (req as any).userId = clerkUserId;
+    next();
+    return;
+  }
+  // 2. Fall back to API key auth (set by apiKeyAuthMiddleware)
+  const apiUserId = (req as any).apiUserId as string | undefined;
+  if (apiUserId) {
+    (req as any).userId = apiUserId;
+    next();
+    return;
+  }
+  res.status(401).json({ error: "Unauthorized" });
 }
 
 /**
@@ -29,6 +44,21 @@ async function deductToken(userId: string): Promise<boolean> {
     .where(and(eq(users.clerkUserId, userId), gt(users.tokenBalance, 0)))
     .returning({ tokenBalance: users.tokenBalance });
   return updated.length > 0;
+}
+
+/**
+ * Refund 1 token — called when a valid, paid request fails during processing.
+ * Best-effort: errors are swallowed so a refund failure doesn't mask the original error.
+ */
+async function refundToken(userId: string): Promise<void> {
+  try {
+    await db
+      .update(users)
+      .set({ tokenBalance: sql`${users.tokenBalance} + 1` })
+      .where(eq(users.clerkUserId, userId));
+  } catch {
+    // intentionally swallowed — refund is best-effort
+  }
 }
 
 type Palette = "color" | "grayscale" | "blackwhite";
@@ -210,12 +240,27 @@ async function traceColor(img: Jimp, detail: Detail, smoothingLevel: number, col
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${layers.join("")}</svg>`;
 }
 
-// ⚠️  NO AUTH on this route — vectorization is free for everyone.
-// Tokens are only spent at DOWNLOAD time (handled client-side via handleGatedDownload).
-// Do NOT add requireAuth or deductToken here.
-router.post("/vectorize", upload.single("image"), async (req, res) => {
+// Auth required: Clerk session OR API key Bearer token.
+// One token is deducted per successful vectorize call. Order of operations:
+//   1. Validate input  (400 if invalid — no charge)
+//   2. Deduct token    (402 if empty  — no work done)
+//   3. Process image   (500 if fails  — token refunded)
+//   4. Send SVG        (200           — token consumed)
+router.post("/vectorize", requireAuth, upload.single("image"), async (req, res) => {
+  // 1. Validate BEFORE charging — bad requests are free.
+  if (!req.file) { res.status(400).json({ error: "No image provided" }); return; }
+
+  // 2. Deduct token after validation succeeds.
+  const deducted = await deductToken((req as any).userId);
+  if (!deducted) {
+    res.status(402).json({ ok: false, requiresPurchase: true });
+    return;
+  }
+
+  const userId: string = (req as any).userId;
   try {
-    if (!req.file) { res.status(400).json({ error: "No image provided" }); return; }
+    // Alias so the body below doesn't need to repeat the guard.
+    const file = req.file;
 
     const palette  = (req.body.palette  as Palette) ?? "color";
     const detail   = (req.body.detail   as Detail)  ?? "high";
@@ -228,9 +273,9 @@ router.post("/vectorize", upload.single("image"), async (req, res) => {
     // Jimp 0.22 only supports PNG/JPEG/BMP/TIFF/GIF — convert anything else
     // (WebP, AVIF, etc.) to PNG first using sharp.
     const JIMP_SUPPORTED = ["image/png", "image/jpeg", "image/bmp", "image/tiff", "image/gif"];
-    const rawBuffer = JIMP_SUPPORTED.includes(req.file.mimetype)
-      ? req.file.buffer
-      : await sharp(req.file.buffer).png().toBuffer();
+    const rawBuffer = JIMP_SUPPORTED.includes(file.mimetype)
+      ? file.buffer
+      : await sharp(file.buffer).png().toBuffer();
 
     const img = await Jimp.read(rawBuffer);
 
@@ -271,6 +316,9 @@ router.post("/vectorize", upload.single("image"), async (req, res) => {
     res.setHeader("Content-Type", "image/svg+xml");
     res.send(svg);
   } catch (err) {
+    // 3. Processing failed after the token was already deducted — refund it so
+    //    the user isn't charged for a result they never received.
+    await refundToken(userId);
     req.log.error({ err }, "Vectorize failed");
     res.status(500).json({ error: "Vectorization failed" });
   }
