@@ -72,6 +72,33 @@ const TOPIC_SEEDS = [
   "Vector file formats compared: SVG, AI, PDF, EPS, DXF",
   "SVG for social media: correct dimensions and export settings",
   "Converting scanned documents and logos to SVG",
+  // MCP / developer audience
+  "Using VectorFree MCP with Claude Desktop to vectorize images in chat",
+  "Integrating SVG vectorization into Cursor and Windsurf via MCP",
+  "Automating image-to-SVG conversion with n8n and VectorFree MCP",
+  "Building a CI/CD asset pipeline that auto-vectorizes raster images",
+  "Calling the VectorFree vectorize_image tool from a Python script",
+  "Using Model Context Protocol to add SVG conversion to any LLM workflow",
+  "Design system icon pipeline: bulk raster-to-SVG with the API",
+  "E-commerce automation: converting product images to SVG on upload",
+  "LangChain agent workflow: auto-vectorize images with check_balance gating",
+  "What is the Model Context Protocol and how does VectorFree use it",
+  // Craft and production use cases
+  "CNC routing from SVG: preparing paths for woodworking machines",
+  "3D printing support: converting 2D artwork to SVG extrusion profiles",
+  "Game sprite vectorization: scaling pixel art for HiDPI displays",
+  "Tattoo design vectorization: preparing client artwork for studios",
+  "Tracing letterforms: recovering a font from a scanned image sample",
+  "Converting children's drawings and coloring pages to SVG",
+  "Heraldry and coat-of-arms: vectorizing traditional crests",
+  "Sports logos and mascot art: converting raster files for merchandise",
+  "Converting hand-painted patterns to SVG for fabric and wallpaper printing",
+  "Wedding stationery: vectorizing calligraphy and botanical illustrations",
+  "Restoring faded or damaged print artwork via vectorization",
+  "Converting product photography to SVG illustration for e-commerce",
+  "Iron-on patch design: vectorizing embroidered badge artwork",
+  "SVG for shadow boxes and paper cutting machines",
+  "Converting vintage maps and antique illustrations to clean SVG",
 ];
 
 // ── Article generation ────────────────────────────────────────────────────────
