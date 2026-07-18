@@ -29,6 +29,7 @@ import {
 import { useAuth, UserButton } from '@clerk/react';
 import { PurchaseHistory } from '@/components/PurchaseHistory';
 import { ReviewReward } from '@/components/ReviewReward';
+import { TokenSpentBurst } from '@/components/TokenSpentBurst';
 import { useLocation, Link } from 'wouter';
 import { useTokens } from '@/hooks/use-tokens';
 import { trackSvgDownload, trackTokenPurchase, extractStripeSessionId } from '@/lib/gtag';
@@ -88,6 +89,8 @@ export function Home() {
   const [reviewPending, setReviewPending] = useState(false);
   const [showReviewReward, setShowReviewReward] = useState(false);
   const [isSpending, setIsSpending] = useState(false);
+  const tokenPillRef = useRef<HTMLButtonElement>(null);
+  const [burstKey, setBurstKey] = useState(0);
   const [isCheckingOut, setIsCheckingOut] = useState<'small' | 'large' | null>(null);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
   // Balance snapshot saved before checkout; non-null means we're waiting for webhook credit
@@ -223,6 +226,7 @@ export function Home() {
       if (res.ok) {
         downloadFn();
         trackSvgDownload();
+        setBurstKey(k => k + 1);
         if (!reviewClaimUsed) setShowReviewBanner(true);
       } else if ((res as any).unauthorized) {
         // Session expired between page load and click — send to sign-in
@@ -253,6 +257,7 @@ export function Home() {
       if (res.ok) {
         await navigator.clipboard.writeText(svgString);
         toast({ title: 'SVG code copied', description: 'Paste it anywhere you need it.' });
+        setBurstKey(k => k + 1);
         if (!reviewClaimUsed) setShowReviewBanner(true);
       } else if ((res as any).unauthorized) {
         setLocation('/sign-in');
@@ -574,6 +579,7 @@ export function Home() {
             {isSignedIn ? (
               <>
                 <button
+                  ref={tokenPillRef}
                   className="flex items-center gap-1.5 bg-primary/10 border border-primary/20 rounded-full px-3 py-1 hover:bg-primary/20 transition-colors"
                   onClick={() => setShowTokenShop(true)}
                   title="Buy more tokens"
@@ -1146,6 +1152,9 @@ export function Home() {
           )}
         </div>
       )}
+      {/* ── Token spent burst animation ────────────────────────────────── */}
+      {burstKey > 0 && <TokenSpentBurst key={burstKey} anchorRef={tokenPillRef} />}
+
       {/* ── Review reward confetti ─────────────────────────────────────── */}
       <ReviewReward
         pending={reviewPending}
