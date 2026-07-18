@@ -181,7 +181,9 @@
 .cl-breadcrumbsItemText,
 .cl-navbarMobileMenuButton,
 .cl-navbarButton,
-.cl-navbarButtonText {
+.cl-navbarButtonText,
+.cl-formFieldLabel,
+.cl-formFieldLabelText {
   color: #ffffff !important;
 }
 
