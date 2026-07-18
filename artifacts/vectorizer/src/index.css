@@ -193,10 +193,17 @@
   color: #c8c8e8 !important;
 }
 
-/* Email row and other accordion rows */
+/* Email row and other accordion / list rows */
 .cl-accordionTriggerButton,
 .cl-accordionTriggerButton span,
-.cl-userPreviewMainIdentifier {
+.cl-userPreviewMainIdentifier,
+.cl-profileSectionItem,
+.cl-profileSectionItem *,
+.cl-profileSectionPrimaryButton,
+.cl-profileSectionPrimaryButton span,
+.cl-emailAddress,
+.cl-emailAddressListItem,
+.cl-emailAddressListItem * {
   color: #f0f0ff !important;
 }
 
