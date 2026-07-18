@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { getAuth, clerkClient } from '@clerk/express';
 import { z } from 'zod';
 import { BrevoClient, BrevoEnvironment } from '@getbrevo/brevo';
+import { openai } from '@workspace/integrations-openai-ai-server';
 
 const router = Router();
 
@@ -12,6 +13,63 @@ function requireAuth(req: any, res: any, next: any) {
   req.userId = userId;
   next();
 }
+
+const SYSTEM_PROMPT = `You are the VectorFree AI Helper — a friendly, concise assistant that answers questions about the VectorFree app.
+
+About VectorFree:
+- VectorFree converts raster images (PNG, JPG, WEBP, BMP, GIF) into clean SVG vector files using automatic tracing.
+- Users upload an image on the home page, preview the vectorized result, then download the SVG.
+- Each download costs 1 token.
+- New accounts start with 1 free token.
+- Additional tokens can be purchased via the Buy Tokens button (powered by Stripe).
+- Users can earn 3 bonus tokens by leaving a Google review and claiming the reward in the app.
+- SVG files are infinitely scalable and work great for logos, icons, illustrations, and print work.
+- The app supports transparent backgrounds and colour or monochrome output depending on the source image.
+- There is no file size limit stated, but very large or complex images may take longer to process.
+- Purchased tokens do not expire.
+- Refunds: contact support via the help form.
+
+Rules:
+- Keep answers short and helpful — 1–3 sentences unless more detail is truly needed.
+- If you don't know something specific to VectorFree, say so honestly and suggest using the contact form below.
+- Never make up pricing or policies.
+- Do not discuss competitors or unrelated topics.`;
+
+const chatSchema = z.object({
+  message: z.string().min(1).max(1000),
+  history: z
+    .array(z.object({ role: z.enum(['user', 'assistant']), content: z.string() }))
+    .max(20)
+    .optional()
+    .default([]),
+});
+
+router.post('/chat', requireAuth, async (req: any, res): Promise<void> => {
+  try {
+    const parsed = chatSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid request' });
+      return;
+    }
+    const { message, history } = parsed.data;
+
+    const completion = await openai.chat.completions.create({
+      model: 'gpt-5.6-luna',
+      max_completion_tokens: 512,
+      messages: [
+        { role: 'system', content: SYSTEM_PROMPT },
+        ...history.map((m) => ({ role: m.role, content: m.content })),
+        { role: 'user', content: message },
+      ],
+    });
+
+    const reply = completion.choices[0]?.message?.content ?? 'Sorry, I couldn\'t generate a response.';
+    res.json({ reply });
+  } catch (err) {
+    req.log?.error({ err }, 'help/chat error');
+    res.status(500).json({ error: 'AI Helper is unavailable right now. Please try the contact form.' });
+  }
+});
 
 const contactSchema = z.object({
   subject: z.string().min(1, 'Subject is required').max(200, 'Subject too long'),

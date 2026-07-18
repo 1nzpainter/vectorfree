@@ -1,13 +1,14 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { useAuth, UserButton } from '@clerk/react';
 import { ShoppingBag } from 'lucide-react';
 import { PurchaseHistory } from '@/components/PurchaseHistory';
+import { AiHelper } from '@/components/AiHelper';
 import { useLocation, Link } from 'wouter';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { Loader2, MessageCircle, Send, ArrowLeft } from 'lucide-react';
+import { Loader2, Send, ArrowLeft } from 'lucide-react';
 import { LogoTracer } from '@/components/logo-tracer';
 import { Button } from '@/components/ui/button';
 import { Seo } from '@/components/seo';
@@ -21,17 +22,9 @@ const contactSchema = z.object({
 
 type ContactFormValues = z.infer<typeof contactSchema>;
 
-declare global {
-  interface Window {
-    BrevoConversationsID?: string;
-    BrevoConversations?: (...args: any[]) => void;
-  }
-}
-
 export function HelpPage() {
   const { isSignedIn, isLoaded } = useAuth();
   const [, setLocation] = useLocation();
-  const chatContainerRef = useRef<HTMLDivElement>(null);
 
   // Redirect unauthenticated users
   useEffect(() => {
@@ -40,30 +33,6 @@ export function HelpPage() {
     }
   }, [isLoaded, isSignedIn, setLocation]);
 
-  // Inject Brevo Conversations widget
-  useEffect(() => {
-    const conversationsId = import.meta.env.VITE_BREVO_CONVERSATIONS_ID;
-    if (!conversationsId) return;
-
-    // Avoid double-injection
-    if (document.getElementById('brevo-conversations-script')) return;
-
-    window.BrevoConversationsID = conversationsId;
-    window.BrevoConversations = function (...args: any[]) {
-      // @ts-ignore
-      (window.BrevoConversations.q = window.BrevoConversations.q || []).push(args);
-    };
-
-    const script = document.createElement('script');
-    script.id = 'brevo-conversations-script';
-    script.async = true;
-    script.src = 'https://conversations-widget.brevo.com/brevo-conversations.js';
-    document.head.appendChild(script);
-
-    return () => {
-      // Leave widget loaded for session — removing causes flicker on re-render
-    };
-  }, []);
 
   const {
     register,
@@ -144,35 +113,7 @@ export function HelpPage() {
           </p>
         </div>
 
-        {/* AI Helper */}
-        <section className="rounded-xl border border-border/60 bg-card p-6 space-y-3">
-          <div className="flex items-center gap-2">
-            <MessageCircle className="w-5 h-5 text-primary" />
-            <h2 className="text-lg font-semibold text-foreground">AI Helper</h2>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Get instant answers about vectorization, file formats, tokens, and more.
-          </p>
-          {import.meta.env.VITE_BREVO_CONVERSATIONS_ID ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="gap-2"
-              onClick={() => {
-                if (typeof window.BrevoConversations === 'function') {
-                  window.BrevoConversations('openChat', true);
-                }
-              }}
-            >
-              <MessageCircle className="w-4 h-4" />
-              Open AI Helper
-            </Button>
-          ) : (
-            <p className="text-xs text-amber-400/80 bg-amber-400/10 border border-amber-400/20 rounded-md px-3 py-2">
-              AI Helper is not configured — contact us via the form below.
-            </p>
-          )}
-        </section>
+        <AiHelper />
 
         {/* Contact Form */}
         <section className="rounded-xl border border-border/60 bg-card p-6 space-y-5">
