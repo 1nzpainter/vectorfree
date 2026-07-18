@@ -14,7 +14,7 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
-import { Key, Copy, Trash2, Plus, ArrowLeft, Clock, AlertTriangle } from 'lucide-react';
+import { Key, Copy, Trash2, Plus, ArrowLeft, Clock, AlertTriangle, ChevronDown, ChevronRight } from 'lucide-react';
 
 interface ApiKeyRow {
   id: number;
@@ -62,6 +62,7 @@ export function DeveloperPage() {
   const [createdKey, setCreatedKey] = useState<string | null>(null);
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [revokingId, setRevokingId] = useState<number | null>(null);
+  const [showMcpBlock, setShowMcpBlock] = useState(false);
 
   const { data, isLoading } = useQuery<ListKeysResponse>({
     queryKey: ['api-keys'],
@@ -178,7 +179,74 @@ export function DeveloperPage() {
                 <Copy className="w-3.5 h-3.5" /> Copy
               </Button>
             </div>
-            <Button variant="ghost" size="sm" className="mt-2 text-muted-foreground" onClick={() => setCreatedKey(null)}>
+            {/* MCP config collapsible */}
+            <div className="mt-3 border-t border-amber-500/20 pt-3">
+              <button
+                className="flex items-center gap-1.5 text-sm text-amber-300/80 hover:text-amber-300 transition-colors"
+                onClick={() => setShowMcpBlock((v) => !v)}
+              >
+                {showMcpBlock ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                Use with Claude Desktop / Cursor
+              </button>
+              {showMcpBlock && (() => {
+                const origin = window.location.origin;
+                const claudeSnippet = JSON.stringify({
+                  mcpServers: {
+                    'svg-vectorizer': {
+                      url: `${origin}/api/mcp/sse`,
+                      headers: { Authorization: `Bearer ${createdKey}` },
+                    },
+                  },
+                }, null, 2);
+                const cursorSnippet = JSON.stringify({
+                  'svg-vectorizer': {
+                    url: `${origin}/api/mcp/sse`,
+                    headers: { Authorization: `Bearer ${createdKey}` },
+                  },
+                }, null, 2);
+                return (
+                  <div className="mt-3 space-y-4">
+                    <div>
+                      <p className="text-xs text-amber-300/60 mb-1.5 font-medium">Claude Desktop <span className="font-normal">(claude_desktop_config.json → mcpServers)</span></p>
+                      <div className="relative">
+                        <pre className="text-xs font-mono bg-black/40 rounded p-3 overflow-x-auto text-green-400 whitespace-pre-wrap">{claudeSnippet}</pre>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="absolute top-2 right-2 gap-1 text-xs h-7"
+                          onClick={() => {
+                            navigator.clipboard.writeText(claudeSnippet).then(() =>
+                              toast({ title: 'Copied!', description: 'Claude Desktop config copied.' })
+                            );
+                          }}
+                        >
+                          <Copy className="w-3 h-3" /> Copy
+                        </Button>
+                      </div>
+                    </div>
+                    <div>
+                      <p className="text-xs text-amber-300/60 mb-1.5 font-medium">Cursor <span className="font-normal">(Settings → MCP)</span></p>
+                      <div className="relative">
+                        <pre className="text-xs font-mono bg-black/40 rounded p-3 overflow-x-auto text-green-400 whitespace-pre-wrap">{cursorSnippet}</pre>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="absolute top-2 right-2 gap-1 text-xs h-7"
+                          onClick={() => {
+                            navigator.clipboard.writeText(cursorSnippet).then(() =>
+                              toast({ title: 'Copied!', description: 'Cursor MCP config copied.' })
+                            );
+                          }}
+                        >
+                          <Copy className="w-3 h-3" /> Copy
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+            <Button variant="ghost" size="sm" className="mt-2 text-muted-foreground" onClick={() => { setCreatedKey(null); setShowMcpBlock(false); }}>
               I've saved it, dismiss
             </Button>
           </div>
@@ -245,6 +313,96 @@ curl -X POST https://<your-domain>/api/vectorize \\
   --output result.svg`}
           </pre>
         </div>
+
+        {/* MCP connection — always-visible */}
+        {(() => {
+          const origin = window.location.origin;
+          const sseUrl = `${origin}/api/mcp/sse`;
+          const claudeSnippet = JSON.stringify({
+            mcpServers: {
+              'svg-vectorizer': {
+                url: sseUrl,
+                headers: { Authorization: 'Bearer <your-api-key>' },
+              },
+            },
+          }, null, 2);
+          const cursorSnippet = JSON.stringify({
+            'svg-vectorizer': {
+              url: sseUrl,
+              headers: { Authorization: 'Bearer <your-api-key>' },
+            },
+          }, null, 2);
+          const copySnippet = (text: string, label: string) => {
+            navigator.clipboard.writeText(text).then(() =>
+              toast({ title: 'Copied!', description: `${label} config copied.` })
+            );
+          };
+          return (
+            <div className="mt-6 rounded-lg border border-border bg-card p-5">
+              <h2 className="font-semibold mb-1">Use with Claude Desktop / Cursor</h2>
+              <p className="text-sm text-muted-foreground mb-4">
+                Connect via MCP (Model Context Protocol) to vectorize images directly inside your AI client.
+                Replace <code className="bg-muted px-1 rounded">&lt;your-api-key&gt;</code> with one of your keys above.
+              </p>
+
+              {/* SSE endpoint URL */}
+              <div className="mb-4">
+                <p className="text-xs text-muted-foreground font-medium mb-1.5">SSE endpoint</p>
+                <div className="flex items-center gap-2">
+                  <code className="flex-1 rounded bg-black/40 px-3 py-2 text-sm font-mono text-green-400 break-all">
+                    {sseUrl}
+                  </code>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="shrink-0 gap-1.5"
+                    onClick={() => navigator.clipboard.writeText(sseUrl).then(() =>
+                      toast({ title: 'Copied!', description: 'Endpoint URL copied.' })
+                    )}
+                  >
+                    <Copy className="w-3.5 h-3.5" /> Copy
+                  </Button>
+                </div>
+              </div>
+
+              {/* Claude Desktop snippet */}
+              <div className="mb-4">
+                <p className="text-xs text-muted-foreground font-medium mb-1.5">
+                  Claude Desktop <span className="font-normal">(claude_desktop_config.json → mcpServers)</span>
+                </p>
+                <div className="relative">
+                  <pre className="text-xs font-mono bg-black/40 rounded p-3 overflow-x-auto text-green-400 whitespace-pre-wrap pr-20">{claudeSnippet}</pre>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="absolute top-2 right-2 gap-1 text-xs h-7"
+                    onClick={() => copySnippet(claudeSnippet, 'Claude Desktop')}
+                  >
+                    <Copy className="w-3 h-3" /> Copy
+                  </Button>
+                </div>
+              </div>
+
+              {/* Cursor snippet */}
+              <div>
+                <p className="text-xs text-muted-foreground font-medium mb-1.5">
+                  Cursor <span className="font-normal">(Settings → MCP)</span>
+                </p>
+                <div className="relative">
+                  <pre className="text-xs font-mono bg-black/40 rounded p-3 overflow-x-auto text-green-400 whitespace-pre-wrap pr-20">{cursorSnippet}</pre>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="absolute top-2 right-2 gap-1 text-xs h-7"
+                    onClick={() => copySnippet(cursorSnippet, 'Cursor')}
+                  >
+                    <Copy className="w-3 h-3" /> Copy
+                  </Button>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
       </div>
 
       {/* Create key dialog */}
