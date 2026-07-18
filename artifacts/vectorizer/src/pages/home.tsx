@@ -24,6 +24,7 @@ import {
   Loader2,
   ShoppingCart,
   ShoppingBag,
+  HelpCircle,
 } from 'lucide-react';
 import { useAuth, UserButton } from '@clerk/react';
 import { PurchaseHistory } from '@/components/PurchaseHistory';
@@ -564,6 +565,13 @@ export function Home() {
                   Help
                 </Link>
                 <UserButton>
+                  <UserButton.MenuItems>
+                    <UserButton.Link
+                      label="Help"
+                      labelIcon={<HelpCircle className="w-4 h-4" />}
+                      href="/help"
+                    />
+                  </UserButton.MenuItems>
                   <UserButton.UserProfilePage
                     label="Purchases"
                     url="purchases"
