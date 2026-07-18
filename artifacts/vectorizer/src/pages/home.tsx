@@ -88,6 +88,8 @@ export function Home() {
   const [waitingForPayment, setWaitingForPayment] = useState<number | null>(null);
   // Pack type saved before checkout so we can fire a value-based purchase conversion on return
   const [pendingPack, setPendingPack] = useState<'small' | 'large' | null>(null);
+  // Stripe session ID saved before checkout so Google Ads can deduplicate the conversion event
+  const [pendingSessionId, setPendingSessionId] = useState<string | undefined>(undefined);
 
   // Step 1 — Detect Stripe redirect, record pre-checkout balance from sessionStorage
   useEffect(() => {
@@ -98,8 +100,11 @@ export function Home() {
       sessionStorage.removeItem('preCheckoutBalance');
       const pack = sessionStorage.getItem('checkoutPack') as 'small' | 'large' | null;
       sessionStorage.removeItem('checkoutPack');
+      const sessionId = sessionStorage.getItem('checkoutSessionId') ?? undefined;
+      sessionStorage.removeItem('checkoutSessionId');
       setWaitingForPayment(saved !== null ? parseInt(saved, 10) : 0);
       if (pack === 'small' || pack === 'large') setPendingPack(pack);
+      if (sessionId) setPendingSessionId(sessionId);
     }
     return undefined;
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -123,16 +128,17 @@ export function Home() {
     if (tokenBalance > waitingForPayment) {
       setWaitingForPayment(null);
       setPaymentSuccess(true);
-      // Fire Google Ads purchase conversion with the pack value
+      // Fire Google Ads purchase conversion with the pack value and session ID for deduplication
       if (pendingPack) {
-        trackTokenPurchase(pendingPack);
+        trackTokenPurchase(pendingPack, pendingSessionId);
         setPendingPack(null);
+        setPendingSessionId(undefined);
       }
       const t = setTimeout(() => setPaymentSuccess(false), 6000);
       return () => clearTimeout(t);
     }
     return undefined;
-  }, [tokenBalance, waitingForPayment, pendingPack]);
+  }, [tokenBalance, waitingForPayment, pendingPack, pendingSessionId]);
 
   const handleGatedDownload = useCallback(async (downloadFn: () => void, svgString?: string, filename?: string) => {
     if (!isSignedIn) {
@@ -170,7 +176,15 @@ export function Home() {
     setIsCheckingOut(pack);
     try {
       const url = await startCheckout(pack);
-      if (url) window.location.href = url;
+      if (url) {
+        // Extract the Stripe session ID from the checkout URL for Google Ads deduplication.
+        // Stripe session IDs look like cs_test_... or cs_live_... and appear in the URL path.
+        const match = url.match(/cs_(?:test|live)_[A-Za-z0-9]+/);
+        if (match) {
+          sessionStorage.setItem('checkoutSessionId', match[0]);
+        }
+        window.location.href = url;
+      }
     } catch { /* error surfaced by startCheckout */ }
     finally { setIsCheckingOut(null); }
   };
