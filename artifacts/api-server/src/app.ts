@@ -111,6 +111,11 @@ app.use(
     },
   }),
 );
+// MCP messages carry base64-encoded images — allow up to 50 MB for that
+// path specifically. This must come BEFORE the global express.json() so the
+// route-specific parser claims the stream first (body-parser skips re-parsing
+// once req._body is set).
+app.use("/api/mcp/messages", express.json({ limit: "50mb" }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 

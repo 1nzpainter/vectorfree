@@ -8,6 +8,7 @@ import blogRouter from "./blog";
 import purchasesRouter from "./purchases";
 import billingRouter from "./billing";
 import developerRouter from "./developer";
+import mcpRouter from "./mcp";
 
 const router: IRouter = Router();
 
@@ -20,5 +21,6 @@ router.use(blogRouter);
 router.use(purchasesRouter);
 router.use(billingRouter);
 router.use(developerRouter);
+router.use(mcpRouter);
 
 export default router;
