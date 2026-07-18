@@ -63,6 +63,10 @@ export async function getStripeSync(): Promise<StripeSync> {
   return new StripeSync({
     poolConfig: { connectionString: databaseUrl },
     stripeSecretKey: secretKey,
-    stripeWebhookSecret: webhookSecret ?? '',
+    // Do NOT pass stripeWebhookSecret here. StripeSync falls back to reading
+    // the secret from its stripe._managed_webhooks table when this is absent,
+    // which is always current even after the webhook is recreated on startup
+    // (e.g. a new dev URL). Passing the env var here would lock in the OLD
+    // secret and cause signature verification failures on every webhook.
   });
 }
