@@ -32,6 +32,7 @@ import { useAuth, UserButton } from '@clerk/react';
 import { PurchaseHistory } from '@/components/PurchaseHistory';
 import { ReviewReward } from '@/components/ReviewReward';
 import { TokenSpentBurst } from '@/components/TokenSpentBurst';
+import { CropModal } from '@/components/CropModal';
 import { useLocation, Link } from 'wouter';
 import { useTokens } from '@/hooks/use-tokens';
 import { trackSvgDownload, trackTokenPurchase, extractStripeSessionId } from '@/lib/gtag';
@@ -94,6 +95,7 @@ export function Home() {
   const [isSpending, setIsSpending] = useState(false);
   const tokenPillRef = useRef<HTMLButtonElement>(null);
   const [burstKey, setBurstKey] = useState(0);
+  const [cropPending, setCropPending] = useState<{ file: File; url: string } | null>(null);
   const [isCheckingOut, setIsCheckingOut] = useState<'small' | 'large' | null>(null);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
   // Balance snapshot saved before checkout; non-null means we're waiting for webhook credit
@@ -282,12 +284,17 @@ export function Home() {
     smoothingLevel: 50,
   });
 
-  const handleFileSelect = useCallback((selectedFile: File) => {
-    if (!selectedFile.type.startsWith('image/')) return;
+  const applyFile = useCallback((selectedFile: File) => {
     setFile(selectedFile);
     const url = URL.createObjectURL(selectedFile);
     setPreviewUrl(url);
     setAppState('settings');
+  }, []);
+
+  const handleFileSelect = useCallback((selectedFile: File) => {
+    if (!selectedFile.type.startsWith('image/')) return;
+    const url = URL.createObjectURL(selectedFile);
+    setCropPending({ file: selectedFile, url });
   }, []);
 
   // Global paste handler
@@ -1147,6 +1154,28 @@ export function Home() {
           )}
         </div>
       )}
+      {/* ── Image crop modal ───────────────────────────────────────────── */}
+      {cropPending && (
+        <CropModal
+          imageUrl={cropPending.url}
+          originalFile={cropPending.file}
+          onCrop={(croppedFile) => {
+            URL.revokeObjectURL(cropPending.url);
+            setCropPending(null);
+            applyFile(croppedFile);
+          }}
+          onSkip={() => {
+            URL.revokeObjectURL(cropPending.url);
+            setCropPending(null);
+            applyFile(cropPending.file);
+          }}
+          onClose={() => {
+            URL.revokeObjectURL(cropPending.url);
+            setCropPending(null);
+          }}
+        />
+      )}
+
       {/* ── Token spent burst animation ────────────────────────────────── */}
       {burstKey > 0 && <TokenSpentBurst key={burstKey} anchorRef={tokenPillRef} />}
 
