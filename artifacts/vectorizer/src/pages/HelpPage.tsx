@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useAuth, UserButton } from '@clerk/react';
+import { ShoppingBag } from 'lucide-react';
+import { PurchaseHistory } from '@/components/PurchaseHistory';
 import { useLocation, Link } from 'wouter';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -121,7 +123,15 @@ export function HelpPage() {
               <ArrowLeft className="w-3.5 h-3.5" />
               Back
             </Link>
-            <UserButton />
+            <UserButton>
+              <UserButton.UserProfilePage
+                label="Purchases"
+                url="purchases"
+                labelIcon={<ShoppingBag className="w-4 h-4" />}
+              >
+                <PurchaseHistory />
+              </UserButton.UserProfilePage>
+            </UserButton>
           </div>
         </div>
       </header>

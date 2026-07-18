@@ -5,6 +5,7 @@ import tokensRouter from "./tokens";
 import checkoutRouter from "./checkout";
 import helpRouter from "./help";
 import blogRouter from "./blog";
+import purchasesRouter from "./purchases";
 
 const router: IRouter = Router();
 
@@ -14,5 +15,6 @@ router.use(tokensRouter);
 router.use(checkoutRouter);
 router.use("/help", helpRouter);
 router.use(blogRouter);
+router.use(purchasesRouter);
 
 export default router;

@@ -197,29 +197,22 @@
 
 /* Email row and other accordion / list rows */
 .cl-accordionTriggerButton,
-.cl-accordionTriggerButton span,
 .cl-userPreviewMainIdentifier,
 .cl-profileSectionItem,
-.cl-profileSectionItem *,
 .cl-profileSectionPrimaryButton,
-.cl-profileSectionPrimaryButton span,
 .cl-emailAddress,
-.cl-emailAddressListItem,
-.cl-emailAddressListItem * {
+.cl-emailAddressListItem {
   color: #f0f0ff !important;
 }
 
 /* Close / action icon buttons */
 .cl-modalCloseButton,
-.cl-modalCloseButton svg,
-.cl-navbarMobileMenuButton svg {
+.cl-navbarMobileMenuButton {
   color: #ffffff !important;
-  stroke: #ffffff !important;
 }
 
 /* "···" kebab menu and other icon buttons inside rows */
-.cl-profileSectionItemMenu,
-.cl-profileSectionItemMenu svg {
+.cl-profileSectionItemMenu {
   color: #c8c8e8 !important;
 }
 

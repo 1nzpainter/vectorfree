@@ -23,8 +23,10 @@ import {
   LogIn,
   Loader2,
   ShoppingCart,
+  ShoppingBag,
 } from 'lucide-react';
 import { useAuth, UserButton } from '@clerk/react';
+import { PurchaseHistory } from '@/components/PurchaseHistory';
 import { useLocation, Link } from 'wouter';
 import { useTokens } from '@/hooks/use-tokens';
 import { trackSvgDownload, trackTokenPurchase, extractStripeSessionId } from '@/lib/gtag';
@@ -558,7 +560,15 @@ export function Home() {
                 <Link href="/help" className="text-sm text-muted-foreground hover:text-foreground transition-colors hidden sm:block">
                   Help
                 </Link>
-                <UserButton />
+                <UserButton>
+                  <UserButton.UserProfilePage
+                    label="Purchases"
+                    url="purchases"
+                    labelIcon={<ShoppingBag className="w-4 h-4" />}
+                  >
+                    <PurchaseHistory />
+                  </UserButton.UserProfilePage>
+                </UserButton>
               </>
             ) : (
               <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setLocation('/sign-in')}>
