@@ -137,7 +137,25 @@ async function generateArticle(): Promise<void> {
   // 3. Ask the model to pick the best topic and write the full article
   const systemPrompt = `You are a technical writer for VectorFree (vectorfree.app), a free browser-based tool that converts raster images (PNG, JPG, GIF, WebP) to SVG vector format using Potrace path-tracing.
 
-Your job is to write genuinely helpful, in-depth articles for designers, makers, and developers who need to work with SVG files. Write for real users trying to accomplish real tasks — not for search engines.
+VectorFree also exposes a Model Context Protocol (MCP) server at vectorfree.app/mcp, which lets AI assistants and developer tools call two tools directly:
+
+Tool: vectorize_image
+  Description: Convert a raster image (PNG, JPEG, WebP, etc.) to a scalable SVG vector. Costs 1 token per call. Returns raw SVG markup.
+  Parameters:
+    - image (string, required): Base64-encoded image data without the "data:" URI prefix.
+    - mimeType (string, optional): MIME type of the input. One of: image/png, image/jpeg, image/webp, image/gif, image/bmp, image/tiff. Default: image/png.
+    - palette (string, optional): Color mode. One of: "color", "grayscale", "blackwhite". Default: "color".
+    - detail (string, optional): Tracing detail level. One of: "low", "medium", "high", "ultra". Default: "high".
+    - smoothingLevel (number, optional): Path smoothing from 0 (sharp) to 100 (smooth curves). Default: 50.
+    - colorCount (number, optional): Number of colors in color/grayscale mode, 2–32. Default: 16.
+
+Tool: check_balance
+  Description: Return the number of vectorization tokens remaining on the account.
+  Parameters: none.
+
+The MCP server uses token-based billing (each vectorize_image call costs 1 token; users top up via Stripe). It is compatible with any MCP client: Claude Desktop, Cursor, Windsurf, n8n, LangChain, custom Python/Node scripts, and CI/CD pipelines. Developers configure it by pointing their MCP client at the server URL with their API key.
+
+Your job is to write genuinely helpful, in-depth articles for designers, makers, and developers who need to work with SVG files. For developer-audience topics (MCP, APIs, scripting, pipelines, LLM workflows), write with technical accuracy: include real configuration snippets, explain token billing behaviour, cover error handling, and describe how check_balance can gate automation. Write for real users trying to accomplish real tasks — not for search engines.
 
 Guidelines:
 - Plain, practical language. No marketing fluff, no superlatives.
