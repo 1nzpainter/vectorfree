@@ -1094,10 +1094,9 @@ export function Home() {
               <Button
                 size="sm"
                 className="w-full gap-1.5"
-                onClick={async () => {
+                onClick={() => {
                   const url = import.meta.env.VITE_GOOGLE_REVIEW_URL as string | undefined;
                   if (url) window.open(url, '_blank', 'noopener');
-                  await claimReview();
                   setShowReviewBanner(false);
                   setReviewPending(true);
                 }}
@@ -1117,8 +1116,13 @@ export function Home() {
       <ReviewReward
         pending={reviewPending}
         open={showReviewReward}
-        onReturn={() => { setReviewPending(false); setShowReviewReward(true); }}
+        onConfirm={async () => {
+          await claimReview();
+          setReviewPending(false);
+          setShowReviewReward(true);
+        }}
         onClose={() => setShowReviewReward(false)}
+        reviewUrl={import.meta.env.VITE_GOOGLE_REVIEW_URL as string | undefined}
       />
 
       {/* ── Token shop dialog ──────────────────────────────────────────── */}
@@ -1192,10 +1196,9 @@ export function Home() {
                 </div>
                 <button
                   className="w-full flex items-center justify-between p-4 rounded-lg border border-border hover:border-primary/50 hover:bg-primary/5 transition-colors text-left"
-                  onClick={async () => {
+                  onClick={() => {
                     const url = import.meta.env.VITE_GOOGLE_REVIEW_URL as string | undefined;
                     if (url) window.open(url, '_blank', 'noopener');
-                    await claimReview();
                     setShowTokenShop(false);
                     setReviewPending(true);
                   }}
