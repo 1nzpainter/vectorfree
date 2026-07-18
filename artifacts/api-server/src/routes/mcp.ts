@@ -36,9 +36,29 @@ import { deductToken, refundToken, processVectorize } from "../lib/vectorizeCore
 const router = Router();
 
 // ---------------------------------------------------------------------------
-// Session registry — maps sessionId → live transport
+// Session registry — maps sessionId → { transport, res }
 // ---------------------------------------------------------------------------
-const transports = new Map<string, SSEServerTransport>();
+interface SessionEntry {
+  transport: SSEServerTransport;
+  res: Response;
+}
+const sessions = new Map<string, SessionEntry>();
+
+/**
+ * Periodic sweep: remove sessions whose SSE response is already closed.
+ * TCP-level drops may not fire the "close" event, so this catches strays.
+ * Runs every 5 minutes; cleared on process exit via the returned handle.
+ */
+const SESSION_SWEEP_INTERVAL_MS = 5 * 60 * 1000;
+const sweepInterval = setInterval(() => {
+  for (const [sessionId, { res }] of sessions) {
+    if (res.writableEnded || res.destroyed) {
+      sessions.delete(sessionId);
+    }
+  }
+}, SESSION_SWEEP_INTERVAL_MS);
+// Allow the process to exit even while the interval is live.
+sweepInterval.unref();
 
 // ---------------------------------------------------------------------------
 // Tool input schema
@@ -258,9 +278,9 @@ router.get("/mcp/sse", async (req: Request, res: Response): Promise<void> => {
   const server = createMcpServer(userId, req);
   const transport = new SSEServerTransport("/api/mcp/messages", res);
 
-  transports.set(transport.sessionId, transport);
+  sessions.set(transport.sessionId, { transport, res });
   res.on("close", () => {
-    transports.delete(transport.sessionId);
+    sessions.delete(transport.sessionId);
     req.log.info({ userId, sessionId: transport.sessionId }, "MCP SSE connection closed");
   });
 
@@ -279,13 +299,13 @@ router.post("/mcp/messages", async (req: Request, res: Response): Promise<void> 
     return;
   }
 
-  const transport = transports.get(sessionId);
-  if (!transport) {
+  const entry = sessions.get(sessionId);
+  if (!entry) {
     res.status(404).json({ error: `Session '${sessionId}' not found or already closed.` });
     return;
   }
 
-  await transport.handlePostMessage(req, res, req.body);
+  await entry.transport.handlePostMessage(req, res, req.body);
 });
 
 export default router;
