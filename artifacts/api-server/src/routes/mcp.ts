@@ -160,9 +160,14 @@ async function runCheckBalance(userId: string, req: Request): Promise<CallToolRe
 }
 
 // ---------------------------------------------------------------------------
-// MCP server factory — one per SSE connection
+// MCP server factory — one per SSE connection / streamable-HTTP request
 // ---------------------------------------------------------------------------
-function createMcpServer(userId: string, req: Request): Server {
+/**
+ * userId may be null when Smithery's scanner sends an unauthenticated
+ * `initialize` or `tools/list` to discover capabilities.  We allow those
+ * through and return a clear auth error only when a tool is actually called.
+ */
+function createMcpServer(userId: string | null, req: Request): Server {
   const server = new Server(
     { name: "svg-vectorizer", version: "1.0.0" },
     { capabilities: { tools: {} } },

@@ -1,0 +1,62 @@
+{
+  "serverInfo": { "name": "SVG Vectorizer", "version": "1.0.0" },
+  "authentication": {
+    "required": true,
+    "schemes": ["bearer"],
+    "description": "Pass your API key as a Bearer token: Authorization: Bearer <key>. Generate a key in the web app under Settings → API Keys."
+  },
+  "tools": [
+    {
+      "name": "vectorize_image",
+      "description": "Convert a raster image (PNG, JPEG, WebP, etc.) to a scalable SVG vector. Costs 1 token per call. Returns the raw SVG markup on success.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "image": {
+            "type": "string",
+            "description": "Base64-encoded image data without the `data:` URI prefix."
+          },
+          "mimeType": {
+            "type": "string",
+            "enum": ["image/png", "image/jpeg", "image/webp", "image/gif", "image/bmp", "image/tiff"],
+            "default": "image/png"
+          },
+          "palette": {
+            "type": "string",
+            "enum": ["color", "grayscale", "blackwhite"],
+            "default": "color",
+            "description": "Color mode for the output SVG."
+          },
+          "detail": {
+            "type": "string",
+            "enum": ["low", "medium", "high", "ultra"],
+            "default": "high",
+            "description": "Tracing detail level."
+          },
+          "smoothingLevel": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "default": 50,
+            "description": "Path smoothing: 0 = sharp detail, 100 = smooth curves."
+          },
+          "colorCount": {
+            "type": "number",
+            "minimum": 2,
+            "maximum": 32,
+            "default": 16,
+            "description": "Number of colors in color/grayscale mode."
+          }
+        },
+        "required": ["image"]
+      }
+    },
+    {
+      "name": "check_balance",
+      "description": "Return the number of vectorization tokens remaining on your account.",
+      "inputSchema": { "type": "object", "properties": {}, "required": [] }
+    }
+  ],
+  "resources": [],
+  "prompts": []
+}
