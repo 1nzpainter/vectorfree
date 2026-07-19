@@ -235,10 +235,15 @@ async function traceColor(img: Jimp, detail: Detail, smoothingLevel: number, col
 
   // Re-read the quantized result so we get pixel-exact palette assignments.
   const quantized = await Jimp.read(quantizedBuf);
+  // Use the quantized image's actual dimensions — Sharp's double-encode can
+  // produce a canvas 1–2px different from the Jimp source, and mismatched
+  // mask dimensions leave edge pixels uncovered (→ transparency holes).
+  const qw = quantized.getWidth();
+  const qh = quantized.getHeight();
 
   // Collect every unique colour present after quantization, sorted light→dark.
   const freq = new Map<number, number>();
-  quantized.scan(0, 0, w, h, (_x, _y, idx) => {
+  quantized.scan(0, 0, qw, qh, (_x, _y, idx) => {
     const { data } = quantized.bitmap;
     if (data[idx + 3] < 16) return; // skip transparent
     const key = (data[idx] << 16) | (data[idx + 1] << 8) | data[idx + 2];
@@ -253,14 +258,19 @@ async function traceColor(img: Jimp, detail: Detail, smoothingLevel: number, col
   // colour (the quantizer already made that assignment), so no pixel is left
   // uncovered → no transparency gaps.
   const masks = new Map<number, Jimp>();
-  for (const color of colors) masks.set(color, new Jimp(w, h, 0xffffffff));
+  for (const color of colors) masks.set(color, new Jimp(qw, qh, 0xffffffff));
 
-  quantized.scan(0, 0, w, h, (x, y, idx) => {
+  quantized.scan(0, 0, qw, qh, (x, y, idx) => {
     const { data } = quantized.bitmap;
     if (data[idx + 3] < 16) return;
     const key = (data[idx] << 16) | (data[idx + 1] << 8) | data[idx + 2];
     masks.get(key)!.setPixelColor(0x000000ff, x, y);
   });
+
+  // Scale mask blur with smoothingLevel so potrace sees soft region boundaries
+  // and produces smoother curves. Colour masks need more blur than B&W because
+  // quantized region edges are hard pixel boundaries — 1–4 px range.
+  const maskBlur = Math.round((smoothingLevel / 100) * 4);
 
   const BATCH = 4;
   const layerResults: string[] = [];
@@ -273,7 +283,7 @@ async function traceColor(img: Jimp, detail: Detail, smoothingLevel: number, col
 
       const mask = masks.get(color)!;
       const dilated = dilate1px(mask);
-      if (blurRadius > 0) dilated.blur(blurRadius);
+      if (maskBlur > 0) dilated.blur(maskBlur);
       const maskBuf = await dilated.getBufferAsync(Jimp.MIME_PNG);
       const svg = await new Promise<string>((res, rej) =>
         potrace.trace(maskBuf, { ...opts, color: hexColor(r, g, b) }, (err: Error | null, s: string) =>
@@ -288,7 +298,7 @@ async function traceColor(img: Jimp, detail: Detail, smoothingLevel: number, col
   }
 
   const layers = layerResults.filter(Boolean);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${layers.join("")}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${qw} ${qh}" width="${qw}" height="${qh}">${layers.join("")}</svg>`;
 }
 
 // ---------------------------------------------------------------------------
