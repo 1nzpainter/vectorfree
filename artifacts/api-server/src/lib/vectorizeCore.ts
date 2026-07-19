@@ -78,9 +78,9 @@ function potraceOpts(detail: Detail, smoothingLevel: number) {
     // alphamax 1.3333 = fully rounded corners; interpolate toward it as smoothing rises
     alphamax:     d.alphamax + (1.3333 - d.alphamax) * t,
     opticurve:    true,
-    // opttolerance: higher = fewer nodes, simpler curves. Raised ceiling to 5.0 so
-    // the slider produces meaningfully cleaner paths at high smoothing values.
-    opttolerance: d.opttolerance + (5.0 - d.opttolerance) * t,
+    // opttolerance: higher = fewer nodes, simpler curves. Capped at 2.5 —
+    // beyond that potrace drops control points and accurate curves become straight lines.
+    opttolerance: d.opttolerance + (2.5 - d.opttolerance) * t,
     threshold:    potrace.Potrace.THRESHOLD_AUTO,
   };
 }
@@ -201,9 +201,9 @@ async function traceColor(img: Jimp, detail: Detail, smoothingLevel: number, col
       mask.setPixelColor(0x000000ff, x, y);
     });
 
-    const dilated = dilate1px(mask);
-    if (blurRadius > 0) dilated.blur(blurRadius);
-    const maskBuf = await dilated.getBufferAsync(Jimp.MIME_PNG);
+    // No dilation for single-colour mode — dilate1px would fatten the shape.
+    if (blurRadius > 0) mask.blur(blurRadius);
+    const maskBuf = await mask.getBufferAsync(Jimp.MIME_PNG);
     const svg = await new Promise<string>((res, rej) =>
       potrace.trace(maskBuf, { ...opts, color: hexColor(dr, dg, db) }, (err: Error | null, s: string) =>
         err ? rej(err) : res(s)
