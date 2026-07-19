@@ -85,7 +85,7 @@ export function Home() {
     reset 
   } = useVectorizer(getToken);
   const [, setLocation] = useLocation();
-  const { tokenBalance, reviewClaimUsed, startCheckout, claimReview, refetch: refetchTokens } = useTokens();
+  const { tokenBalance, reviewClaimUsed, startCheckout, claimReview, refetch: refetchTokens, spendToken } = useTokens();
 
   const { toast } = useToast();
   const [showTokenShop, setShowTokenShop] = useState(false);
@@ -93,6 +93,9 @@ export function Home() {
   const [reviewPending, setReviewPending] = useState(false);
   const [showReviewReward, setShowReviewReward] = useState(false);
   const [isSpending, setIsSpending] = useState(false);
+  // Tracks whether a token has been spent for the current result so we never
+  // charge twice for the same vectorization (e.g. download then copy).
+  const tokenSpentRef = useRef(false);
   const tokenPillRef = useRef<HTMLButtonElement>(null);
   const [burstKey, setBurstKey] = useState(0);
   const [cropPending, setCropPending] = useState<{ file: File; url: string } | null>(null);
@@ -217,8 +220,29 @@ export function Home() {
     return undefined;
   }, [tokenBalance, waitingForPayment, pendingPack, pendingSessionId, packFetchPending]);
 
-  // Token is now spent at vectorize time, so download and copy are free.
-  // We still check sign-in as a belt-and-suspender (vectorize itself requires auth).
+  // Reset the "token already spent" flag whenever a new vectorization result arrives.
+  useEffect(() => { tokenSpentRef.current = false; }, [result]);
+
+  /** Spend 1 token for this result (only on the first download or copy). */
+  const ensureTokenSpent = useCallback(async (): Promise<boolean> => {
+    if (!isSignedIn) return false;
+    if (tokenSpentRef.current) return true; // already charged for this result
+    setIsSpending(true);
+    try {
+      const resp = await spendToken();
+      if (!resp.ok) {
+        setShowTokenShop(true);
+        return false;
+      }
+      tokenSpentRef.current = true;
+      refetchTokens();
+      setBurstKey(k => k + 1);
+      return true;
+    } finally {
+      setIsSpending(false);
+    }
+  }, [isSignedIn, spendToken, refetchTokens]);
+
   const handleGatedDownload = useCallback(async (downloadFn: () => void, svgString?: string, filename?: string) => {
     if (!isSignedIn) {
       if (svgString && filename) {
@@ -227,24 +251,26 @@ export function Home() {
       setLocation('/sign-in');
       return;
     }
+    const ok = await ensureTokenSpent();
+    if (!ok) return;
     downloadFn();
     trackSvgDownload();
-    setBurstKey(k => k + 1);
-  }, [isSignedIn, setLocation]);
+  }, [isSignedIn, setLocation, ensureTokenSpent]);
 
   const handleGatedCopy = useCallback(async (svgString: string) => {
     if (!isSignedIn) {
       setLocation('/sign-in');
       return;
     }
+    const ok = await ensureTokenSpent();
+    if (!ok) return;
     try {
       await navigator.clipboard.writeText(svgString);
       toast({ title: 'SVG code copied', description: 'Paste it anywhere you need it.' });
-      setBurstKey(k => k + 1);
     } catch {
-      toast({ title: 'Copy failed', description: 'Could not reach the server. Check your connection and try again.', variant: 'destructive' });
+      toast({ title: 'Copy failed', description: 'Could not copy to clipboard.', variant: 'destructive' });
     }
-  }, [isSignedIn, setLocation, toast]);
+  }, [isSignedIn, setLocation, ensureTokenSpent, toast]);
 
   const handleCheckout = async (pack: 'small' | 'large') => {
     // Save current balance and pack so we can verify webhook credit and track purchase on return
