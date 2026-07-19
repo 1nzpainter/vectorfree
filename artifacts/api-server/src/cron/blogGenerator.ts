@@ -244,7 +244,7 @@ ${jsonSchema}`;
     parsed.slug = `${parsed.slug}-${Date.now()}`;
   }
 
-  // 6. Insert into DB as a draft — an admin must review and publish it
+  // 6. Insert into DB as published — goes live immediately
   const today = new Date().toISOString().split("T")[0]; // YYYY-MM-DD
   await db.insert(articles).values({
     slug: parsed.slug,
@@ -254,12 +254,12 @@ ${jsonSchema}`;
     excerpt: parsed.excerpt,
     sections: parsed.sections,
     relatedSlugs: [],
-    status: "draft",
+    status: "published",
   });
 
   logger.info(
     { slug: parsed.slug, title: parsed.title, sections: parsed.sections.length },
-    "Blog generator: draft article created (pending admin review)"
+    "Blog generator: article published"
   );
 
   return parsed.slug;
