@@ -249,6 +249,19 @@
   color: #f0f0ff !important;
 }
 
+/* "or" divider on sign-in / sign-up forms */
+.cl-dividerText {
+  color: #a0a0c0 !important;
+}
+.cl-dividerLine {
+  background-color: #3a3a5c !important;
+}
+
+/* "Don't have an account?" footer line */
+.cl-footerActionText {
+  color: #a0a0c0 !important;
+}
+
 /* Catch-all: any remaining muted text inside the Clerk profile modal */
 .cl-userProfile-root p,
 .cl-userProfile-root span:not([class*="cl-badge"]),
