@@ -468,6 +468,9 @@ describe("Authentication and token gate", () => {
     const { getAuth } = await import("@clerk/express");
     (getAuth as ReturnType<typeof vi.fn>).mockReturnValueOnce({ userId: null });
 
+    // Clear any update calls made by earlier tests before we assert on it.
+    mockDb.update.mockClear();
+
     const res = await request(app)
       .post("/api/vectorize")
       .field("palette", "blackwhite")
@@ -477,6 +480,8 @@ describe("Authentication and token gate", () => {
     // Guests are allowed to vectorize for free; no token is deducted.
     expect(res.status).toBe(200);
     expect(res.type).toMatch(/svg/);
+    // deductToken must NOT be called for unauthenticated requests.
+    expect(mockDb.update).not.toHaveBeenCalled();
   });
 
   it("returns 402 when the user has no tokens", async () => {

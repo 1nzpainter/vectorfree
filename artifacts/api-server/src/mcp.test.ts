@@ -501,6 +501,60 @@ describe("MCP tools", () => {
     expect(balanceRequired).toHaveLength(0);
   });
 
+  it("vectorize_image rejects an invalid mimeType without deducting a token", async () => {
+    const { deductToken } = await import("./lib/vectorizeCore");
+    vi.mocked(deductToken).mockClear();
+
+    server = http.createServer(buildApp());
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    session = await openMcpSession(server);
+
+    await session.send({
+      jsonrpc: "2.0",
+      id: nextId(),
+      method: "tools/call",
+      params: {
+        name: "vectorize_image",
+        arguments: {
+          image: "dGVzdA==",
+          mimeType: "image/svg+xml", // not in the enum
+        },
+      },
+    });
+    const resp = (await session.nextMessage()) as any;
+
+    expect(resp.error).toBeUndefined();
+    expect(resp.result.isError).toBe(true);
+    // Token must NOT have been deducted
+    expect(vi.mocked(deductToken)).not.toHaveBeenCalled();
+  });
+
+  it("unknown tool name returns isError without deducting a token", async () => {
+    const { deductToken } = await import("./lib/vectorizeCore");
+    vi.mocked(deductToken).mockClear();
+
+    server = http.createServer(buildApp());
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    session = await openMcpSession(server);
+
+    await session.send({
+      jsonrpc: "2.0",
+      id: nextId(),
+      method: "tools/call",
+      params: {
+        name: "does_not_exist",
+        arguments: {},
+      },
+    });
+    const resp = (await session.nextMessage()) as any;
+
+    expect(resp.error).toBeUndefined();
+    expect(resp.result.isError).toBe(true);
+    expect(resp.result.content[0].text).toMatch(/unknown tool/i);
+    // Token must NOT have been deducted
+    expect(vi.mocked(deductToken)).not.toHaveBeenCalled();
+  });
+
   // ─── Auth ──────────────────────────────────────────────────────────────────
 
   it("SSE endpoint returns 401 when no API key is set", async () => {
