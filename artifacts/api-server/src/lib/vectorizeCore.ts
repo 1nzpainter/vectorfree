@@ -201,8 +201,9 @@ async function traceColor(img: Jimp, detail: Detail, smoothingLevel: number, col
       mask.setPixelColor(0x000000ff, x, y);
     });
 
-    // No dilation for single-colour mode — dilate1px would fatten the shape.
-    if (blurRadius > 0) mask.blur(blurRadius);
+    // No dilation or blur for single-colour mode — the input mask is already
+    // pixel-perfect for a clean logo; blur shifts the traced threshold and
+    // distorts convex corners.
     const maskBuf = await mask.getBufferAsync(Jimp.MIME_PNG);
     const svg = await new Promise<string>((res, rej) =>
       potrace.trace(maskBuf, { ...opts, color: hexColor(dr, dg, db) }, (err: Error | null, s: string) =>
