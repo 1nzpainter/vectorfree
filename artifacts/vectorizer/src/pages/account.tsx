@@ -497,7 +497,7 @@ export function AccountPage() {
             </div>
 
             <div
-              className={`space-y-4 transition-opacity duration-200 ${!autoTopupEnabled ? 'opacity-50 pointer-events-none' : ''}`}
+              className={`space-y-4 transition-opacity duration-200 ${!autoTopupEnabled ? 'opacity-70 pointer-events-none' : ''}`}
             >
               {/* Threshold */}
               <div className="flex items-center justify-between gap-4">
