@@ -9,9 +9,13 @@
  *      homepage and /blog listing).
  *   2. dist/public/sitemap.xml contains a <loc> entry for every article slug.
  *   3. dist/public/blog/index.html exists and contains at least one article link.
- *   4. For every slug in src/data/articles.ts:
+ *   4. dist/public/blog/index.html has a non-empty <meta name="description">.
+ *   5. dist/public/blog/index.html has a <link rel="canonical"> containing /blog.
+ *   6. For every slug in src/data/articles.ts:
  *        - dist/public/blog/<slug>/index.html exists
  *        - The file contains a <h1> whose text matches the article's title
+ *        - The file has a non-empty <meta name="description">
+ *        - The file has a <link rel="canonical"> containing /blog/<slug>
  *
  * Exits with code 1 (and prints the failures) if any check fails so that the
  * build pipeline fails loudly rather than silently shipping an empty blog.
@@ -105,6 +109,52 @@ if (!sitemapXml) {
   }
 }
 
+// ── Helper: check meta description and canonical URL in an HTML string ────────
+
+/**
+ * Returns an array of failure strings (empty = all good).
+ * @param {string} html       - Raw HTML content
+ * @param {string} label      - Human-readable label for error messages (e.g. "dist/public/blog/index.html")
+ * @param {string} expectedCanonicalSubstr - Substring that must appear in the canonical href
+ */
+function checkMetaAndCanonical(html, label, expectedCanonicalSubstr) {
+  const errs = [];
+
+  // <meta name="description" content="…"> — must be present and non-empty
+  const metaMatch = html.match(/<meta\s[^>]*name=["']description["'][^>]*>/i)
+    ?? html.match(/<meta\s[^>]*content=["'][^"']*["'][^>]*name=["']description["'][^>]*>/i);
+  if (!metaMatch) {
+    errs.push(`NO META DESC   ${label} — <meta name="description"> is missing`);
+  } else {
+    const contentMatch = metaMatch[0].match(/content=["']([^"']*)["']/i);
+    const content = contentMatch ? contentMatch[1].trim() : '';
+    if (!content) {
+      errs.push(`EMPTY META DESC   ${label} — <meta name="description" content=""> is blank`);
+    }
+  }
+
+  // <link rel="canonical" href="…"> — must be present and contain the expected path
+  const canonicalMatch = html.match(/<link\s[^>]*rel=["']canonical["'][^>]*>/i)
+    ?? html.match(/<link\s[^>]*href=["'][^"']*["'][^>]*rel=["']canonical["'][^>]*>/i);
+  if (!canonicalMatch) {
+    errs.push(`NO CANONICAL   ${label} — <link rel="canonical"> is missing`);
+  } else {
+    const hrefMatch = canonicalMatch[0].match(/href=["']([^"']*)["']/i);
+    const href = hrefMatch ? hrefMatch[1].trim() : '';
+    if (!href) {
+      errs.push(`EMPTY CANONICAL   ${label} — <link rel="canonical" href=""> is blank`);
+    } else if (!href.includes(expectedCanonicalSubstr)) {
+      errs.push(
+        `BAD CANONICAL   ${label}\n` +
+          `         expected href to contain: "${expectedCanonicalSubstr}"\n` +
+          `         got:                      "${href}"`,
+      );
+    }
+  }
+
+  return errs;
+}
+
 // Check blog index
 const blogIndexPath = path.join(DIST, 'blog', 'index.html');
 const blogIndexHtml = readFile(blogIndexPath);
@@ -118,6 +168,11 @@ if (!blogIndexHtml) {
     failures.push(
       `EMPTY    dist/public/blog/index.html — no article links found (expected links to ${articles.length} articles)`,
     );
+  }
+
+  // Meta description and canonical URL
+  for (const err of checkMetaAndCanonical(blogIndexHtml, 'dist/public/blog/index.html', '/blog')) {
+    failures.push(err);
   }
 }
 
@@ -135,31 +190,40 @@ for (const article of articles) {
   const h1Match = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
   if (!h1Match) {
     failures.push(`NO <h1>  dist/public/blog/${article.slug}/index.html`);
-    continue;
+  } else {
+    // The plugin HTML-escapes titles; unescape for a clean comparison
+    const h1Text = h1Match[1]
+      .replace(/&amp;/g, '&')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&#x27;/g, "'")
+      .trim();
+
+    if (h1Text !== article.title) {
+      failures.push(
+        `BAD <h1> dist/public/blog/${article.slug}/index.html\n` +
+          `         expected: "${article.title}"\n` +
+          `         got:      "${h1Text}"`,
+      );
+    }
   }
 
-  // The plugin HTML-escapes titles; unescape for a clean comparison
-  const h1Text = h1Match[1]
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#x27;/g, "'")
-    .trim();
-
-  if (h1Text !== article.title) {
-    failures.push(
-      `BAD <h1> dist/public/blog/${article.slug}/index.html\n` +
-        `         expected: "${article.title}"\n` +
-        `         got:      "${h1Text}"`,
-    );
+  // Meta description and canonical URL
+  for (const err of checkMetaAndCanonical(
+    html,
+    `dist/public/blog/${article.slug}/index.html`,
+    `/blog/${article.slug}`,
+  )) {
+    failures.push(err);
   }
 }
 
 // ── 3. Report ─────────────────────────────────────────────────────────────────
 
-// sitemap (1) + blog index (1) + one HTML file per article
-const total = 2 + articles.length;
+// sitemap (1) + blog index (3: links, meta desc, canonical)
+// + per article (3 each: h1, meta desc, canonical)
+const total = 1 + 3 + articles.length * 3;
 const passed = total - failures.length;
 
 if (failures.length === 0) {
