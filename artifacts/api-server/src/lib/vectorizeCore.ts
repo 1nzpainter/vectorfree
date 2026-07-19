@@ -241,6 +241,31 @@ async function traceColor(img: Jimp, detail: Detail, smoothingLevel: number, col
       return lum(b) - lum(a);
     });
 
+  // Pre-build masks so every opaque pixel is assigned to its nearest selected
+  // colour (Euclidean RGB distance). This prevents unselected-colour pixels
+  // from showing through as transparency.
+  const masks = new Map<number, Jimp>();
+  for (const color of colors) masks.set(color, new Jimp(w, h, 0xffffffff));
+
+  posterized.scan(0, 0, w, h, (x, y, idx) => {
+    const { data } = posterized.bitmap;
+    if (data[idx + 3] < 16) return; // skip transparent
+    const pr = data[idx], pg = data[idx + 1], pb = data[idx + 2];
+    const key = (pr << 16) | (pg << 8) | pb;
+
+    // Use exact match if available, otherwise find nearest selected colour.
+    let nearest = colors.includes(key) ? key : -1;
+    if (nearest === -1) {
+      let best = Infinity;
+      for (const c of colors) {
+        const cr = (c >> 16) & 0xff, cg = (c >> 8) & 0xff, cb = c & 0xff;
+        const d = (pr - cr) ** 2 + (pg - cg) ** 2 + (pb - cb) ** 2;
+        if (d < best) { best = d; nearest = c; }
+      }
+    }
+    masks.get(nearest)!.setPixelColor(0x000000ff, x, y);
+  });
+
   const BATCH = 4;
   const layerResults: string[] = [];
   for (let i = 0; i < colors.length; i += BATCH) {
@@ -250,14 +275,7 @@ async function traceColor(img: Jimp, detail: Detail, smoothingLevel: number, col
       const g = (color >> 8) & 0xff;
       const b = color & 0xff;
 
-      const mask = new Jimp(w, h, 0xffffffff);
-      posterized.scan(0, 0, w, h, (x, y, idx) => {
-        const { data } = posterized.bitmap;
-        const key = (data[idx] << 16) | (data[idx + 1] << 8) | data[idx + 2];
-        if (key === color && data[idx + 3] >= 16) {
-          mask.setPixelColor(0x000000ff, x, y);
-        }
-      });
+      const mask = masks.get(color)!;
 
       const dilated = dilate1px(mask);
       if (blurRadius > 0) dilated.blur(blurRadius);
