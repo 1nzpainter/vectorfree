@@ -333,7 +333,7 @@ export async function processVectorize(
   const img = await Jimp.read(buf);
 
   // Color mode is more expensive; cap resolution to keep processing time reasonable.
-  const MAX = palette === "color" ? (detail === "ultra" ? 512 : 640) : 1024;
+  const MAX = palette === "color" ? (detail === "ultra" ? 640 : 768) : 1024;
   if (img.getWidth() > MAX || img.getHeight() > MAX) img.scaleToFit(MAX, MAX);
 
   // Invert dark-background images so light subjects become traceable foreground.
@@ -353,8 +353,8 @@ export async function processVectorize(
   } else if (palette === "grayscale") {
     svg = await traceGrayscale(img, detail, smoothingLevel, Math.min(colorCount, 5));
   } else {
-    // Ultra+Color: cap at 16 colours to keep tracing time reasonable.
-    const cc = (detail === "ultra") ? Math.min(colorCount, 16) : colorCount;
+    // Ultra+Color: cap at 24 colours to keep tracing time reasonable.
+    const cc = (detail === "ultra") ? Math.min(colorCount, 24) : colorCount;
     svg = await traceColor(img, detail, smoothingLevel, cc);
   }
 
