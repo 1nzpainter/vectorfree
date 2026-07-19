@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { Key, Copy, Trash2, Plus, ArrowLeft, Clock, AlertTriangle, ChevronDown, ChevronRight } from 'lucide-react';
+import { buildSseUrl, buildClaudeSnippet, buildCursorSnippet } from '@/lib/mcp-config';
 
 interface ApiKeyRow {
   id: number;
@@ -190,20 +191,8 @@ export function DeveloperPage() {
               </button>
               {showMcpBlock && (() => {
                 const origin = window.location.origin;
-                const claudeSnippet = JSON.stringify({
-                  mcpServers: {
-                    'svg-vectorizer': {
-                      url: `${origin}/api/mcp/sse`,
-                      headers: { Authorization: `Bearer ${createdKey}` },
-                    },
-                  },
-                }, null, 2);
-                const cursorSnippet = JSON.stringify({
-                  'svg-vectorizer': {
-                    url: `${origin}/api/mcp/sse`,
-                    headers: { Authorization: `Bearer ${createdKey}` },
-                  },
-                }, null, 2);
+                const claudeSnippet = buildClaudeSnippet(origin, createdKey);
+                const cursorSnippet = buildCursorSnippet(origin, createdKey);
                 return (
                   <div className="mt-3 space-y-4">
                     <div>
@@ -317,21 +306,9 @@ curl -X POST https://<your-domain>/api/vectorize \\
         {/* MCP connection — always-visible */}
         {(() => {
           const origin = window.location.origin;
-          const sseUrl = `${origin}/api/mcp/sse`;
-          const claudeSnippet = JSON.stringify({
-            mcpServers: {
-              'svg-vectorizer': {
-                url: sseUrl,
-                headers: { Authorization: 'Bearer <your-api-key>' },
-              },
-            },
-          }, null, 2);
-          const cursorSnippet = JSON.stringify({
-            'svg-vectorizer': {
-              url: sseUrl,
-              headers: { Authorization: 'Bearer <your-api-key>' },
-            },
-          }, null, 2);
+          const sseUrl = buildSseUrl(origin);
+          const claudeSnippet = buildClaudeSnippet(origin);
+          const cursorSnippet = buildCursorSnippet(origin);
           const copySnippet = (text: string, label: string) => {
             navigator.clipboard.writeText(text).then(() =>
               toast({ title: 'Copied!', description: `${label} config copied.` })
