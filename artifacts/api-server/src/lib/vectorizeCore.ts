@@ -221,34 +221,27 @@ async function traceColor(img: Jimp, detail: Detail, smoothingLevel: number, col
   // perceptual error across the whole image rather than snapping each channel
   // independently.
   const imgBuf = await img.getBufferAsync(Jimp.MIME_PNG);
-  // Quantize with libimagequant, then re-encode as full-colour RGBA PNG so
-  // Jimp can read the pixel values correctly. Jimp cannot reliably expand
-  // palette-indexed PNGs — it leaves unresolved entries as transparent
-  // 0,0,0,0, which causes random transparency holes in the output.
-  const quantizedBuf = await sharp(
-    await sharp(imgBuf)
-      .png({ palette: true, colors: colorCount, dither: 0 })
-      .toBuffer()
-  )
-    .png({ palette: false })
+  // Quantize with libimagequant, then decode to raw RGBA via Sharp.
+  // Bypasses Jimp entirely for reading the palette PNG — Jimp cannot reliably
+  // expand palette-indexed PNGs and leaves unresolved entries as transparent
+  // 0,0,0,0, producing random transparency holes in the output.
+  const palettePng = await sharp(imgBuf)
+    .png({ palette: true, colors: colorCount, dither: 0 })
     .toBuffer();
-
-  // Re-read the quantized result so we get pixel-exact palette assignments.
-  const quantized = await Jimp.read(quantizedBuf);
-  // Use the quantized image's actual dimensions — Sharp's double-encode can
-  // produce a canvas 1–2px different from the Jimp source, and mismatched
-  // mask dimensions leave edge pixels uncovered (→ transparency holes).
-  const qw = quantized.getWidth();
-  const qh = quantized.getHeight();
+  const { data: rawQ, info: qInfo } = await sharp(palettePng)
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const qw = qInfo.width;
+  const qh = qInfo.height;
 
   // Collect every unique colour present after quantization, sorted light→dark.
   const freq = new Map<number, number>();
-  quantized.scan(0, 0, qw, qh, (_x, _y, idx) => {
-    const { data } = quantized.bitmap;
-    if (data[idx + 3] < 16) return; // skip transparent
-    const key = (data[idx] << 16) | (data[idx + 1] << 8) | data[idx + 2];
+  for (let i = 0; i < rawQ.length; i += 4) {
+    if (rawQ[i + 3] < 16) continue; // skip transparent
+    const key = (rawQ[i] << 16) | (rawQ[i + 1] << 8) | rawQ[i + 2];
     freq.set(key, (freq.get(key) ?? 0) + 1);
-  });
+  }
 
   // Sort light→dark so layers are painted in the right stacking order.
   const lum = (c: number) => ((c >> 16) & 0xff) * 0.299 + ((c >> 8) & 0xff) * 0.587 + (c & 0xff) * 0.114;
@@ -260,12 +253,13 @@ async function traceColor(img: Jimp, detail: Detail, smoothingLevel: number, col
   const masks = new Map<number, Jimp>();
   for (const color of colors) masks.set(color, new Jimp(qw, qh, 0xffffffff));
 
-  quantized.scan(0, 0, qw, qh, (x, y, idx) => {
-    const { data } = quantized.bitmap;
-    if (data[idx + 3] < 16) return;
-    const key = (data[idx] << 16) | (data[idx + 1] << 8) | data[idx + 2];
+  for (let i = 0; i < rawQ.length; i += 4) {
+    if (rawQ[i + 3] < 16) continue;
+    const key = (rawQ[i] << 16) | (rawQ[i + 1] << 8) | rawQ[i + 2];
+    const x = (i / 4) % qw;
+    const y = Math.floor(i / 4 / qw);
     masks.get(key)!.setPixelColor(0x000000ff, x, y);
-  });
+  }
 
   // A tiny blur softens the pixel-sharp region boundaries just enough for
   // potrace to fit smoother curves — but only 1 px, or adjacent colour masks
@@ -339,7 +333,7 @@ export async function processVectorize(
   const img = await Jimp.read(buf);
 
   // Color mode is more expensive; cap resolution to keep processing time reasonable.
-  const MAX = palette === "color" ? (detail === "ultra" ? 320 : 512) : 1024;
+  const MAX = palette === "color" ? (detail === "ultra" ? 512 : 640) : 1024;
   if (img.getWidth() > MAX || img.getHeight() > MAX) img.scaleToFit(MAX, MAX);
 
   // Invert dark-background images so light subjects become traceable foreground.
