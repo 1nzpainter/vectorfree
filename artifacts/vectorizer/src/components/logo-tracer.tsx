@@ -69,16 +69,14 @@ export function LogoTracer({ className, alt = 'VectorFree' }: Props) {
     const off1 = bottomOffset(p1);
     const endPt1 = p1.getPointAtLength(off1); // where shape-1 loop ends (same as start)
 
-    // Phase 1 starts at the point on shape 2 closest to that bottom point
+    // Phase 1 starts at the point on shape 2 closest to that bottom point,
+    // and runs in the OPPOSITE direction (subtract progress).
     const off2 = closestOffset(p2, endPt1);
-    const endPt2 = p2.getPointAtLength(off2); // where shape-2 loop ends
 
-    // For the next cycle, shape-1 start closest to where shape-2 ended.
-    // We always restart from the bottom (off1), but re-find on each loop if needed.
-    // For simplicity we keep off1 fixed — the bottom of shape 1 is well-defined.
-    void endPt2; // not used further; dot jumps back to off1 seamlessly at cycle boundary
+    // Scale duration for shape 2 so the dot travels at the same px/s speed.
+    const duration2 = DURATION * (len2 / len1);
 
-    const CYCLE = DURATION * 2;
+    const CYCLE = DURATION + duration2;
 
     function tick(ts: number) {
       if (startRef.current === null) startRef.current = ts;
@@ -86,14 +84,14 @@ export function LogoTracer({ className, alt = 'VectorFree' }: Props) {
 
       let pt: { x: number; y: number };
       if (elapsed < DURATION) {
-        // Trace shape 1 starting from its bottom
+        // Trace shape 1 forward starting from its bottom
         const t   = elapsed / DURATION;
         const pos = (off1 + t * len1) % len1;
         pt = p1.getPointAtLength(pos);
       } else {
-        // Trace shape 2 starting from the closest point to shape-1's bottom
-        const t   = (elapsed - DURATION) / DURATION;
-        const pos = (off2 + t * len2) % len2;
+        // Trace shape 2 in REVERSE starting from the closest point
+        const t   = (elapsed - DURATION) / duration2;
+        const pos = ((off2 - t * len2) % len2 + len2) % len2;
         pt = p2.getPointAtLength(pos);
       }
 
