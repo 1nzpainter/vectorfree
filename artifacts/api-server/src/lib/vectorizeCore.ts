@@ -12,6 +12,7 @@ import potrace from "potrace";
 import sharp from "sharp";
 import { db, users } from "@workspace/db";
 import { eq, gt, and, sql } from "drizzle-orm";
+import { smoothPaths } from "./smoothPaths.js";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -267,13 +268,13 @@ export async function processVectorize(
 
   if (palette === "blackwhite") {
     const pbuf = await img.clone().greyscale().getBufferAsync(Jimp.MIME_PNG);
-    svg = await traceBlackWhite(pbuf, detail, smoothingLevel);
+    svg = smoothPaths(await traceBlackWhite(pbuf, detail, smoothingLevel), smoothingLevel);
   } else if (palette === "grayscale") {
-    svg = await traceGrayscale(img, detail, smoothingLevel, Math.min(colorCount, 5));
+    svg = smoothPaths(await traceGrayscale(img, detail, smoothingLevel, Math.min(colorCount, 5)), smoothingLevel);
   } else {
     // Ultra+Color: cap at 8 colours — beyond that gains are invisible but cost doubles.
     const cc = (detail === "ultra") ? Math.min(colorCount, 8) : colorCount;
-    svg = await traceColor(img, detail, smoothingLevel, cc);
+    svg = smoothPaths(await traceColor(img, detail, smoothingLevel, cc), smoothingLevel);
   }
 
   return { svg, wasInverted };
