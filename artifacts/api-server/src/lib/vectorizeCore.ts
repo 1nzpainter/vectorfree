@@ -221,8 +221,16 @@ async function traceColor(img: Jimp, detail: Detail, smoothingLevel: number, col
   // perceptual error across the whole image rather than snapping each channel
   // independently.
   const imgBuf = await img.getBufferAsync(Jimp.MIME_PNG);
-  const quantizedBuf = await sharp(imgBuf)
-    .png({ palette: true, colors: colorCount, dither: 0 })
+  // Quantize with libimagequant, then re-encode as full-colour RGBA PNG so
+  // Jimp can read the pixel values correctly. Jimp cannot reliably expand
+  // palette-indexed PNGs — it leaves unresolved entries as transparent
+  // 0,0,0,0, which causes random transparency holes in the output.
+  const quantizedBuf = await sharp(
+    await sharp(imgBuf)
+      .png({ palette: true, colors: colorCount, dither: 0 })
+      .toBuffer()
+  )
+    .png({ palette: false })
     .toBuffer();
 
   // Re-read the quantized result so we get pixel-exact palette assignments.
@@ -341,8 +349,8 @@ export async function processVectorize(
   } else if (palette === "grayscale") {
     svg = await traceGrayscale(img, detail, smoothingLevel, Math.min(colorCount, 5));
   } else {
-    // Ultra+Color: cap at 8 colours — beyond that gains are invisible but cost doubles.
-    const cc = (detail === "ultra") ? Math.min(colorCount, 8) : colorCount;
+    // Ultra+Color: cap at 16 colours to keep tracing time reasonable.
+    const cc = (detail === "ultra") ? Math.min(colorCount, 16) : colorCount;
     svg = await traceColor(img, detail, smoothingLevel, cc);
   }
 
