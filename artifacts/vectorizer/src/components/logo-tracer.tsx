@@ -44,7 +44,8 @@ export function LogoTracer({ className, alt = 'VectorFree' }: Props) {
 
         <circle r="14" fill="white" opacity="0.95" filter={`url(#${filterId})`}>
           <animateMotion dur="8s" repeatCount="indefinite">
-            <mpath href={`#${pathId}`} />
+            {/* href for modern browsers, xlink:href for mobile Safari */}
+            <mpath href={`#${pathId}`} xlinkHref={`#${pathId}`} />
           </animateMotion>
         </circle>
       </svg>
