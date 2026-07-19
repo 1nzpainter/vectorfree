@@ -267,10 +267,10 @@ async function traceColor(img: Jimp, detail: Detail, smoothingLevel: number, col
     masks.get(key)!.setPixelColor(0x000000ff, x, y);
   });
 
-  // Scale mask blur with smoothingLevel so potrace sees soft region boundaries
-  // and produces smoother curves. Colour masks need more blur than B&W because
-  // quantized region edges are hard pixel boundaries — 1–4 px range.
-  const maskBlur = Math.round((smoothingLevel / 100) * 4);
+  // A tiny blur softens the pixel-sharp region boundaries just enough for
+  // potrace to fit smoother curves — but only 1 px, or adjacent colour masks
+  // bleed into each other and text/detail gets smeared.
+  const maskBlur = smoothingLevel >= 50 ? 1 : 0;
 
   const BATCH = 4;
   const layerResults: string[] = [];
