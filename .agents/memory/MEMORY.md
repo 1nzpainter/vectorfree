@@ -1,1 +1,2 @@
 - [Blog generator architecture](blog-generator.md) — daily AI blog pipeline: DB → API → React hook → prerender; Google quality safeguards baked into LLM prompt
+- [Potrace smoothing lessons](potrace-smoothing.md) — what breaks when tuning path quality: no blur/dilation for single-colour masks, opttolerance ≤ 1.0, no SVG post-processing
