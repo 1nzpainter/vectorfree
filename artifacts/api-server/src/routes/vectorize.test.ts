@@ -464,7 +464,7 @@ describe("Token billing guarantees", () => {
 
 // ---------------------------------------------------------------------------
 describe("Authentication and token gate", () => {
-  it("returns 401 when no auth session is present", async () => {
+  it("allows guest (no auth session) to vectorize for free — returns 200 SVG", async () => {
     const { getAuth } = await import("@clerk/express");
     (getAuth as ReturnType<typeof vi.fn>).mockReturnValueOnce({ userId: null });
 
@@ -474,7 +474,9 @@ describe("Authentication and token gate", () => {
       .field("detail", "low")
       .attach("image", lightBuf, { filename: "light.png", contentType: "image/png" });
 
-    expect(res.status).toBe(401);
+    // Guests are allowed to vectorize for free; no token is deducted.
+    expect(res.status).toBe(200);
+    expect(res.type).toMatch(/svg/);
   });
 
   it("returns 402 when the user has no tokens", async () => {

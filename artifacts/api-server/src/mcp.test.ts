@@ -467,6 +467,40 @@ describe("MCP tools", () => {
     expect(vi.mocked(refundToken)).toHaveBeenCalled();
   });
 
+  // ─── tools/list ────────────────────────────────────────────────────────────
+
+  it("tools/list returns exactly vectorize_image and check_balance with correct inputSchema", async () => {
+    server = http.createServer(buildApp());
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    session = await openMcpSession(server);
+
+    await session.send({
+      jsonrpc: "2.0",
+      id: nextId(),
+      method: "tools/list",
+      params: {},
+    });
+    const resp = (await session.nextMessage()) as any;
+
+    expect(resp.error).toBeUndefined();
+    const tools: Array<{ name: string; inputSchema: any }> = resp.result.tools;
+
+    // Exactly two tools
+    expect(tools).toHaveLength(2);
+    const toolNames = tools.map((t) => t.name);
+    expect(toolNames).toContain("vectorize_image");
+    expect(toolNames).toContain("check_balance");
+
+    // vectorize_image must declare `image` as a required property
+    const vectorizeTool = tools.find((t) => t.name === "vectorize_image")!;
+    expect(vectorizeTool.inputSchema.required).toContain("image");
+
+    // check_balance must have no required properties
+    const balanceTool = tools.find((t) => t.name === "check_balance")!;
+    const balanceRequired = balanceTool.inputSchema.required ?? [];
+    expect(balanceRequired).toHaveLength(0);
+  });
+
   // ─── Auth ──────────────────────────────────────────────────────────────────
 
   it("SSE endpoint returns 401 when no API key is set", async () => {
