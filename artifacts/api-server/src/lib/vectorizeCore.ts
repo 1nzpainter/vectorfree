@@ -78,9 +78,9 @@ function potraceOpts(detail: Detail, smoothingLevel: number) {
     // alphamax 1.3333 = fully rounded corners; interpolate toward it as smoothing rises
     alphamax:     d.alphamax + (1.3333 - d.alphamax) * t,
     opticurve:    true,
-    // opttolerance: higher = fewer nodes, simpler curves. Capped at 2.5 —
-    // beyond that potrace drops control points and accurate curves become straight lines.
-    opttolerance: d.opttolerance + (2.5 - d.opttolerance) * t,
+    // opttolerance: higher = fewer nodes, simpler curves. Capped at 1.0 —
+    // beyond that potrace drops Bézier control points and smooth curves lose their shape.
+    opttolerance: d.opttolerance + (1.0 - d.opttolerance) * t,
     threshold:    potrace.Potrace.THRESHOLD_AUTO,
   };
 }
