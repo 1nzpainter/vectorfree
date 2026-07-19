@@ -7,42 +7,36 @@ const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
 
 /**
- * requireAuth — accepts Clerk session OR API key (resolved by apiKeyAuthMiddleware).
- * Clerk takes priority so web-UI flows are unaffected.
+ * resolveOptionalUser — attaches req.userId when a Clerk session or API key
+ * is present, but never rejects the request. Guests (no auth) pass through
+ * with req.userId undefined and vectorize for free.
  */
-function requireAuth(req: Request, res: Response, next: NextFunction): void {
-  const auth = getAuth(req);
-  const clerkUserId = auth?.userId;
-  if (clerkUserId) {
-    (req as any).userId = clerkUserId;
-    next();
-    return;
-  }
+function resolveOptionalUser(req: Request, _res: Response, next: NextFunction): void {
+  const clerkUserId = getAuth(req)?.userId;
+  if (clerkUserId) { (req as any).userId = clerkUserId; next(); return; }
   const apiUserId = (req as any).apiUserId as string | undefined;
-  if (apiUserId) {
-    (req as any).userId = apiUserId;
-    next();
-    return;
-  }
-  res.status(401).json({ error: "Unauthorized" });
+  if (apiUserId) { (req as any).userId = apiUserId; next(); return; }
+  next(); // guest — no userId set
 }
 
-// Auth required: Clerk session OR API key Bearer token.
-// One token is deducted per successful vectorize call. Order of operations:
-//   1. Validate input  (400 if invalid — no charge)
-//   2. Deduct token    (402 if empty  — no work done)
-//   3. Process image   (500 if fails  — token refunded)
-//   4. Send SVG        (200           — token consumed)
-router.post("/vectorize", requireAuth, upload.single("image"), async (req, res) => {
+// Auth optional: guests vectorize for free; signed-in users spend one token.
+// Order of operations:
+//   1. Validate input              (400 if invalid  — no charge)
+//   2. Deduct token (auth'd only)  (402 if no tokens — no work done)
+//   3. Process image               (500 if fails    — token refunded)
+//   4. Send SVG                    (200             — token consumed or free)
+router.post("/vectorize", resolveOptionalUser, upload.single("image"), async (req, res) => {
   // 1. Validate BEFORE charging — bad requests are free.
   if (!req.file) { res.status(400).json({ error: "No image provided" }); return; }
 
-  // 2. Deduct token after validation succeeds.
-  const userId: string = (req as any).userId;
-  const deducted = await deductToken(userId);
-  if (!deducted) {
-    res.status(402).json({ ok: false, requiresPurchase: true });
-    return;
+  // 2. Deduct token only for authenticated users.
+  const userId: string | undefined = (req as any).userId;
+  if (userId) {
+    const deducted = await deductToken(userId);
+    if (!deducted) {
+      res.status(402).json({ ok: false, requiresPurchase: true });
+      return;
+    }
   }
 
   try {
@@ -62,8 +56,8 @@ router.post("/vectorize", requireAuth, upload.single("image"), async (req, res) 
     res.setHeader("Content-Type", "image/svg+xml");
     res.send(svg);
   } catch (err) {
-    // Processing failed after the token was already deducted — refund it.
-    await refundToken(userId);
+    // Only refund if a token was actually deducted (authenticated user).
+    if (userId) await refundToken(userId);
     req.log.error({ err }, "Vectorize failed");
     res.status(500).json({ error: "Vectorization failed" });
   }
