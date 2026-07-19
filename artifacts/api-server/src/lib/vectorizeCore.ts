@@ -218,19 +218,28 @@ async function traceColor(img: Jimp, detail: Detail, smoothingLevel: number, col
 
   const posterized = img.clone().posterize(Math.max(2, Math.round(256 / colorCount)));
 
-  const colorSet = new Set<number>();
+  // Count pixel frequency per colour — then keep only the top `colorCount` by
+  // coverage so we never trace more layers than the user asked for.
+  // (Without this cap a photo produces hundreds of distinct posterized colours
+  // and the server times out running potrace on each one.)
+  const freq = new Map<number, number>();
   posterized.scan(0, 0, w, h, (_x, _y, idx) => {
     const { data } = posterized.bitmap;
-    const a = data[idx + 3];
-    if (a < 16) return;
+    if (data[idx + 3] < 16) return;
     const key = (data[idx] << 16) | (data[idx + 1] << 8) | data[idx + 2];
-    colorSet.add(key);
+    freq.set(key, (freq.get(key) ?? 0) + 1);
   });
 
-  const colors = [...colorSet].sort((a, b) => {
-    const lum = (c: number) => ((c >> 16) & 0xff) * 0.299 + ((c >> 8) & 0xff) * 0.587 + (c & 0xff) * 0.114;
-    return lum(b) - lum(a);
-  });
+  // Sort by pixel count descending, take the top N, then re-sort light→dark
+  // so layers are painted in the right order (light base, dark on top).
+  const colors = [...freq.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, colorCount)
+    .map(([key]) => key)
+    .sort((a, b) => {
+      const lum = (c: number) => ((c >> 16) & 0xff) * 0.299 + ((c >> 8) & 0xff) * 0.587 + (c & 0xff) * 0.114;
+      return lum(b) - lum(a);
+    });
 
   const BATCH = 4;
   const layerResults: string[] = [];
