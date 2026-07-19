@@ -294,15 +294,33 @@ async function handleMcpRequest(req: Request, res: Response): Promise<void> {
   // application/json and text/event-stream.  Smithery (and some other clients)
   // omit the SSE type, which causes a 406.  Normalise the header so the SDK
   // is always satisfied regardless of what the client sends.
+  //
+  // IMPORTANT: the SDK uses Hono's getRequestListener to convert the Node.js
+  // IncomingMessage to a Web Standard Request.  Hono reads req.rawHeaders
+  // (the raw array), NOT the processed req.headers object.  We must update
+  // both to ensure the SDK sees the normalised value.
   const accept = req.headers["accept"] ?? "";
   const needsJson = !accept.includes("application/json");
   const needsSse  = !accept.includes("text/event-stream");
   if (needsJson || needsSse) {
-    req.headers["accept"] = [
+    const normalized = [
       accept,
       needsJson ? "application/json" : "",
       needsSse  ? "text/event-stream" : "",
     ].filter(Boolean).join(", ");
+
+    // Update the processed headers object (used by Express middleware).
+    req.headers["accept"] = normalized;
+
+    // Update rawHeaders (used by Hono when building the Web Standard Request).
+    const rawIdx = (req.rawHeaders as string[]).findIndex(
+      (h, i) => i % 2 === 0 && h.toLowerCase() === "accept",
+    );
+    if (rawIdx !== -1) {
+      (req.rawHeaders as string[])[rawIdx + 1] = normalized;
+    } else {
+      (req.rawHeaders as string[]).push("Accept", normalized);
+    }
   }
 
   const transport = new StreamableHTTPServerTransport({
