@@ -272,18 +272,22 @@ function createMcpServer(userId: string | null, req: Request): Server {
 // ---------------------------------------------------------------------------
 
 /**
- * POST /api/mcp
+ * Shared handler for both GET and POST /api/mcp.
+ *
  * Smithery-compatible Streamable HTTP transport (stateless).
  * Each request spins up a fresh Server + Transport, handles the JSON-RPC
- * call, and tears down.  No session state is needed because our tools
- * (vectorize_image, check_balance) are fully stateless.
+ * call (POST) or opens an SSE stream (GET), and tears down.
  *
- * Requires: Authorization: Bearer <api-key>
+ * GET /api/mcp  — required by the MCP Streamable HTTP spec for server-to-client
+ *                 SSE streaming.  Smithery sends a GET before POST; a 404 here
+ *                 causes "Initialization failed with status 404".
+ * POST /api/mcp — carries initialize / tools/list / tools/call JSON-RPC requests.
+ *
+ * Auth: userId may be null for unauthenticated initialize/tools/list so
+ * Smithery's scanner can discover capabilities.  Auth is enforced inside
+ * createMcpServer when a tool is actually called.
  */
-router.post("/mcp", async (req: Request, res: Response): Promise<void> => {
-  // userId may be null — unauthenticated initialize/tools/list are allowed so
-  // Smithery's scanner can discover capabilities.  Auth is enforced inside
-  // createMcpServer when a tool is actually called.
+async function handleMcpRequest(req: Request, res: Response): Promise<void> {
   const userId = ((req as any).apiUserId as string | undefined) ?? null;
 
   // StreamableHTTPServerTransport requires Accept to include both
@@ -309,7 +313,10 @@ router.post("/mcp", async (req: Request, res: Response): Promise<void> => {
   await transport.handleRequest(req, res, req.body);
   // Clean up after the response is sent.
   res.on("finish", () => { server.close().catch(() => {}); });
-});
+}
+
+router.get("/mcp", handleMcpRequest);
+router.post("/mcp", handleMcpRequest);
 
 /**
  * GET /api/mcp/sse
