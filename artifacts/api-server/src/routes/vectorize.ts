@@ -44,7 +44,7 @@ router.post("/vectorize", resolveOptionalUser, upload.single("image"), async (re
     const palette  = (req.body.palette  ?? "color") as "color" | "grayscale" | "blackwhite";
     const detail   = (req.body.detail   ?? "high")  as "low" | "medium" | "high" | "ultra";
     const smoothingLevel = Math.min(100, Math.max(0, parseInt(req.body.smoothingLevel ?? "50", 10)));
-    const colorCount     = Math.min(32,  Math.max(2, parseInt(req.body.colorCount    ?? "16", 10)));
+    const colorCount     = Math.min(32,  Math.max(1, parseInt(req.body.colorCount    ?? "16", 10)));
 
     const { svg, wasInverted } = await processVectorize(
       file.buffer,

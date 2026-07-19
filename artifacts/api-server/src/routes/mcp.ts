@@ -71,7 +71,7 @@ const VectorizeInput = z.object({
   palette: z.enum(["color", "grayscale", "blackwhite"]).default("color"),
   detail: z.enum(["low", "medium", "high", "ultra"]).default("high"),
   smoothingLevel: z.number().int().min(0).max(100).default(50),
-  colorCount: z.number().int().min(2).max(32).default(16),
+  colorCount: z.number().int().min(1).max(32).default(16),
 });
 
 // ---------------------------------------------------------------------------

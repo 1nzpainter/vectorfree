@@ -848,7 +848,7 @@ export function Home() {
                         </div>
                         <Slider 
                           value={[options.colorCount]} 
-                          min={2} 
+                          min={1} 
                           max={32} 
                           step={1}
                           onValueChange={([val]) => setOptions({...options, colorCount: val})}

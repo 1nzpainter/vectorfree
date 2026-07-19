@@ -165,6 +165,56 @@ async function traceGrayscale(img: Jimp, detail: Detail, smoothingLevel: number,
 async function traceColor(img: Jimp, detail: Detail, smoothingLevel: number, colorCount: number): Promise<string> {
   const w = img.getWidth();
   const h = img.getHeight();
+  const opts = potraceOpts(detail, smoothingLevel);
+  // Blur radius capped at 1 px so adjacent colour masks don't bleed into each other.
+  const blurRadius = smoothingLevel >= 50 ? 1 : 0;
+
+  // colorCount=1: find the single dominant non-white colour and trace one clean mask.
+  if (colorCount === 1) {
+    const freq = new Map<number, number>();
+    img.scan(0, 0, w, h, (_x, _y, idx) => {
+      const { data } = img.bitmap;
+      if (data[idx + 3] < 16) return;
+      const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+      // Skip near-white pixels (background)
+      if (r > 230 && g > 230 && b > 230) return;
+      const key = (r << 16) | (g << 8) | b;
+      freq.set(key, (freq.get(key) ?? 0) + 1);
+    });
+    // Pick the most frequent colour as the representative fill colour.
+    let dominant = 0x000000;
+    let best = 0;
+    for (const [key, count] of freq) {
+      if (count > best) { best = count; dominant = key; }
+    }
+    const dr = (dominant >> 16) & 0xff;
+    const dg = (dominant >> 8)  & 0xff;
+    const db =  dominant        & 0xff;
+
+    // Build a single binary mask: any non-white opaque pixel → black.
+    const mask = new Jimp(w, h, 0xffffffff);
+    img.scan(0, 0, w, h, (x, y, idx) => {
+      const { data } = img.bitmap;
+      if (data[idx + 3] < 16) return;
+      const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+      if (r > 230 && g > 230 && b > 230) return;
+      mask.setPixelColor(0x000000ff, x, y);
+    });
+
+    const dilated = dilate1px(mask);
+    if (blurRadius > 0) dilated.blur(blurRadius);
+    const maskBuf = await dilated.getBufferAsync(Jimp.MIME_PNG);
+    const svg = await new Promise<string>((res, rej) =>
+      potrace.trace(maskBuf, { ...opts, color: hexColor(dr, dg, db) }, (err: Error | null, s: string) =>
+        err ? rej(err) : res(s)
+      )
+    );
+    const paths = extractPaths(svg);
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${
+      paths ? `<g fill="${hexColor(dr, dg, db)}">${paths}</g>` : ""
+    }</svg>`;
+  }
+
   const posterized = img.clone().posterize(Math.max(2, Math.round(256 / colorCount)));
 
   const colorSet = new Set<number>();
@@ -181,7 +231,6 @@ async function traceColor(img: Jimp, detail: Detail, smoothingLevel: number, col
     return lum(b) - lum(a);
   });
 
-  const opts = potraceOpts(detail, smoothingLevel);
   const BATCH = 4;
   const layerResults: string[] = [];
   for (let i = 0; i < colors.length; i += BATCH) {
@@ -200,10 +249,7 @@ async function traceColor(img: Jimp, detail: Detail, smoothingLevel: number, col
         }
       });
 
-      // Blur the binary mask proportional to smoothingLevel so potrace traces
-      // smooth curves instead of pixel-sharp staircase edges.
       const dilated = dilate1px(mask);
-      const blurRadius = Math.round((smoothingLevel / 100) * 3); // 0–3 px
       if (blurRadius > 0) dilated.blur(blurRadius);
       const maskBuf = await dilated.getBufferAsync(Jimp.MIME_PNG);
       const svg = await new Promise<string>((res, rej) =>
