@@ -236,6 +236,15 @@ function createMcpServer(userId: string | null, req: Request): Server {
   }));
 
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
+    // Require auth for any actual tool call.
+    if (!userId) {
+      return toolError(
+        "Authentication required. Provide your API key as: " +
+        "Authorization: Bearer <key>  (or ?apiKey=<key>). " +
+        "Generate a key in the web app under Settings → API Keys.",
+      );
+    }
+
     const { name, arguments: args } = request.params;
 
     if (name === "vectorize_image") {
@@ -272,15 +281,10 @@ function createMcpServer(userId: string | null, req: Request): Server {
  * Requires: Authorization: Bearer <api-key>
  */
 router.post("/mcp", async (req: Request, res: Response): Promise<void> => {
-  const userId = (req as any).apiUserId as string | undefined;
-  if (!userId) {
-    res.status(401).json({
-      error:
-        "Unauthorized. Provide a valid API key: Authorization: Bearer <key>. " +
-        "Generate a key in the web app under Settings → API Keys.",
-    });
-    return;
-  }
+  // userId may be null — unauthenticated initialize/tools/list are allowed so
+  // Smithery's scanner can discover capabilities.  Auth is enforced inside
+  // createMcpServer when a tool is actually called.
+  const userId = ((req as any).apiUserId as string | undefined) ?? null;
 
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: undefined, // stateless — no session tracking

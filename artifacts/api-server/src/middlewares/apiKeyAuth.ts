@@ -26,13 +26,15 @@ export async function apiKeyAuthMiddleware(
   _res: Response,
   next: NextFunction,
 ): Promise<void> {
+  // Accept the key from Authorization: Bearer <key> header OR ?apiKey= query
+  // param.  Smithery's gateway passes it as a query parameter.
   const authHeader = req.headers["authorization"];
-  if (!authHeader?.startsWith("Bearer ")) {
-    next();
-    return;
+  let key: string | undefined;
+  if (authHeader?.startsWith("Bearer ")) {
+    key = authHeader.slice(7).trim() || undefined;
+  } else if (typeof req.query["apiKey"] === "string") {
+    key = (req.query["apiKey"] as string).trim() || undefined;
   }
-
-  const key = authHeader.slice(7).trim();
   if (!key) { next(); return; }
 
   try {
