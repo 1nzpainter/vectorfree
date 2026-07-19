@@ -286,6 +286,21 @@ router.post("/mcp", async (req: Request, res: Response): Promise<void> => {
   // createMcpServer when a tool is actually called.
   const userId = ((req as any).apiUserId as string | undefined) ?? null;
 
+  // StreamableHTTPServerTransport requires Accept to include both
+  // application/json and text/event-stream.  Smithery (and some other clients)
+  // omit the SSE type, which causes a 406.  Normalise the header so the SDK
+  // is always satisfied regardless of what the client sends.
+  const accept = req.headers["accept"] ?? "";
+  const needsJson = !accept.includes("application/json");
+  const needsSse  = !accept.includes("text/event-stream");
+  if (needsJson || needsSse) {
+    req.headers["accept"] = [
+      accept,
+      needsJson ? "application/json" : "",
+      needsSse  ? "text/event-stream" : "",
+    ].filter(Boolean).join(", ");
+  }
+
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: undefined, // stateless — no session tracking
   });
