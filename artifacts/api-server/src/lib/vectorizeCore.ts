@@ -12,7 +12,7 @@ import potrace from "potrace";
 import sharp from "sharp";
 import { db, users } from "@workspace/db";
 import { eq, gt, and, sql } from "drizzle-orm";
-import { smoothPaths } from "./smoothPaths.js";
+
 
 // ---------------------------------------------------------------------------
 // Types
@@ -75,9 +75,12 @@ function potraceOpts(detail: Detail, smoothingLevel: number) {
   const t = smoothingLevel / 100;
   return {
     turdsize:     d.turdsize,
+    // alphamax 1.3333 = fully rounded corners; interpolate toward it as smoothing rises
     alphamax:     d.alphamax + (1.3333 - d.alphamax) * t,
     opticurve:    true,
-    opttolerance: d.opttolerance + (2.0 - d.opttolerance) * t,
+    // opttolerance: higher = fewer nodes, simpler curves. Raised ceiling to 5.0 so
+    // the slider produces meaningfully cleaner paths at high smoothing values.
+    opttolerance: d.opttolerance + (5.0 - d.opttolerance) * t,
     threshold:    potrace.Potrace.THRESHOLD_AUTO,
   };
 }
@@ -197,7 +200,12 @@ async function traceColor(img: Jimp, detail: Detail, smoothingLevel: number, col
         }
       });
 
-      const maskBuf = await dilate1px(mask).getBufferAsync(Jimp.MIME_PNG);
+      // Blur the binary mask proportional to smoothingLevel so potrace traces
+      // smooth curves instead of pixel-sharp staircase edges.
+      const dilated = dilate1px(mask);
+      const blurRadius = Math.round((smoothingLevel / 100) * 3); // 0–3 px
+      if (blurRadius > 0) dilated.blur(blurRadius);
+      const maskBuf = await dilated.getBufferAsync(Jimp.MIME_PNG);
       const svg = await new Promise<string>((res, rej) =>
         potrace.trace(maskBuf, { ...opts, color: hexColor(r, g, b) }, (err: Error | null, s: string) =>
           err ? rej(err) : res(s)
@@ -268,13 +276,13 @@ export async function processVectorize(
 
   if (palette === "blackwhite") {
     const pbuf = await img.clone().greyscale().getBufferAsync(Jimp.MIME_PNG);
-    svg = smoothPaths(await traceBlackWhite(pbuf, detail, smoothingLevel), smoothingLevel);
+    svg = await traceBlackWhite(pbuf, detail, smoothingLevel);
   } else if (palette === "grayscale") {
-    svg = smoothPaths(await traceGrayscale(img, detail, smoothingLevel, Math.min(colorCount, 5)), smoothingLevel);
+    svg = await traceGrayscale(img, detail, smoothingLevel, Math.min(colorCount, 5));
   } else {
     // Ultra+Color: cap at 8 colours — beyond that gains are invisible but cost doubles.
     const cc = (detail === "ultra") ? Math.min(colorCount, 8) : colorCount;
-    svg = smoothPaths(await traceColor(img, detail, smoothingLevel, cc), smoothingLevel);
+    svg = await traceColor(img, detail, smoothingLevel, cc);
   }
 
   return { svg, wasInverted };
