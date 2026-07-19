@@ -100,6 +100,16 @@ function extractPaths(svg: string): string {
   return match ? match.map(p => p + "/>").join("") : "";
 }
 
+/**
+ * Prepend a white background rect to an SVG string.
+ * Potrace treats the lightest tonal band as transparent background, so bright
+ * areas (white shirt, white paper) show through as transparent against the
+ * dark preview background. A white rect behind the paths fixes this.
+ */
+function withWhiteBackground(svg: string): string {
+  return svg.replace(/(<svg[^>]*>)/, '$1<rect width="100%" height="100%" fill="white"/>');
+}
+
 function isDarkImage(img: Jimp): boolean {
   let total = 0, count = 0;
   const w = img.getWidth(), h = img.getHeight();
@@ -109,7 +119,11 @@ function isDarkImage(img: Jimp): boolean {
     total += data[idx] * 0.299 + data[idx + 1] * 0.587 + data[idx + 2] * 0.114;
     count++;
   });
-  return count > 0 && (total / count) < 110;
+  // Threshold 80: only genuinely dark images (e.g. white text on black)
+  // should be inverted. Photos with dark backgrounds but bright subjects sit
+  // around 110–130 and must NOT be inverted — inversion makes the bright areas
+  // trace as opaque black paths and renders the image almost invisible.
+  return count > 0 && (total / count) < 80;
 }
 
 function dilate1px(src: Jimp): Jimp {
@@ -145,7 +159,9 @@ function dilate1px(src: Jimp): Jimp {
 async function traceBlackWhite(buf: Buffer, detail: Detail, smoothingLevel: number): Promise<string> {
   const opts = potraceOpts(detail, smoothingLevel);
   return new Promise((res, rej) =>
-    potrace.trace(buf, opts, (err: Error | null, svg: string) => err ? rej(err) : res(svg))
+    potrace.trace(buf, opts, (err: Error | null, svg: string) =>
+      err ? rej(err) : res(withWhiteBackground(svg))
+    )
   );
 }
 
@@ -158,7 +174,9 @@ async function traceGrayscale(img: Jimp, detail: Detail, smoothingLevel: number,
     rangeDistribution: potrace.Posterizer.RANGES_AUTO,
   };
   return new Promise((res, rej) =>
-    potrace.posterize(buf, opts, (err: Error | null, svg: string) => err ? rej(err) : res(svg))
+    potrace.posterize(buf, opts, (err: Error | null, svg: string) =>
+      err ? rej(err) : res(withWhiteBackground(svg))
+    )
   );
 }
 
