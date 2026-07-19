@@ -244,26 +244,42 @@ async function traceColor(img: Jimp, detail: Detail, smoothingLevel: number, col
   // Pre-build masks so every opaque pixel is assigned to its nearest selected
   // colour (Euclidean RGB distance). This prevents unselected-colour pixels
   // from showing through as transparency.
+  // We also accumulate the original (pre-posterize) RGB sums per bucket so we
+  // can use the true mean colour as the SVG fill — posterized palette values
+  // can drift noticeably from the actual image hues.
   const masks = new Map<number, Jimp>();
-  for (const color of colors) masks.set(color, new Jimp(w, h, 0xffffffff));
+  const colorSums = new Map<number, { r: number; g: number; b: number; n: number }>();
+  for (const color of colors) {
+    masks.set(color, new Jimp(w, h, 0xffffffff));
+    colorSums.set(color, { r: 0, g: 0, b: 0, n: 0 });
+  }
 
+  // Build a lookup: posterized key → nearest selected colour (cached).
+  const nearestCache = new Map<number, number>();
+  const findNearest = (key: number): number => {
+    if (nearestCache.has(key)) return nearestCache.get(key)!;
+    if (colors.includes(key)) { nearestCache.set(key, key); return key; }
+    const pr = (key >> 16) & 0xff, pg = (key >> 8) & 0xff, pb = key & 0xff;
+    let best = Infinity, nearest = colors[0];
+    for (const c of colors) {
+      const cr = (c >> 16) & 0xff, cg = (c >> 8) & 0xff, cb = c & 0xff;
+      const d = (pr - cr) ** 2 + (pg - cg) ** 2 + (pb - cb) ** 2;
+      if (d < best) { best = d; nearest = c; }
+    }
+    nearestCache.set(key, nearest);
+    return nearest;
+  };
+
+  const origData = img.bitmap.data;
   posterized.scan(0, 0, w, h, (x, y, idx) => {
     const { data } = posterized.bitmap;
     if (data[idx + 3] < 16) return; // skip transparent
-    const pr = data[idx], pg = data[idx + 1], pb = data[idx + 2];
-    const key = (pr << 16) | (pg << 8) | pb;
-
-    // Use exact match if available, otherwise find nearest selected colour.
-    let nearest = colors.includes(key) ? key : -1;
-    if (nearest === -1) {
-      let best = Infinity;
-      for (const c of colors) {
-        const cr = (c >> 16) & 0xff, cg = (c >> 8) & 0xff, cb = c & 0xff;
-        const d = (pr - cr) ** 2 + (pg - cg) ** 2 + (pb - cb) ** 2;
-        if (d < best) { best = d; nearest = c; }
-      }
-    }
+    const pkey = (data[idx] << 16) | (data[idx + 1] << 8) | data[idx + 2];
+    const nearest = findNearest(pkey);
     masks.get(nearest)!.setPixelColor(0x000000ff, x, y);
+    // Accumulate original pixel colour for true mean fill.
+    const s = colorSums.get(nearest)!;
+    s.r += origData[idx]; s.g += origData[idx + 1]; s.b += origData[idx + 2]; s.n++;
   });
 
   const BATCH = 4;
@@ -271,9 +287,11 @@ async function traceColor(img: Jimp, detail: Detail, smoothingLevel: number, col
   for (let i = 0; i < colors.length; i += BATCH) {
     const batch = colors.slice(i, i + BATCH);
     const batchResults = await Promise.all(batch.map(async (color) => {
-      const r = (color >> 16) & 0xff;
-      const g = (color >> 8) & 0xff;
-      const b = color & 0xff;
+      // Use the mean of the original pixels mapped to this bucket for accurate colour.
+      const s = colorSums.get(color)!;
+      const r = s.n > 0 ? Math.round(s.r / s.n) : (color >> 16) & 0xff;
+      const g = s.n > 0 ? Math.round(s.g / s.n) : (color >> 8) & 0xff;
+      const b = s.n > 0 ? Math.round(s.b / s.n) :  color       & 0xff;
 
       const mask = masks.get(color)!;
 
