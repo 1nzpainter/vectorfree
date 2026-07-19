@@ -330,6 +330,10 @@ export function Home() {
 
   const handleVectorize = async () => {
     if (!file) return;
+    if (!isSignedIn) {
+      setLocation('/sign-in');
+      return;
+    }
     setAppState('processing');
     await vectorize(file, options);
   };
