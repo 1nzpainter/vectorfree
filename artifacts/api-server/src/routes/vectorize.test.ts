@@ -413,42 +413,34 @@ describe("Input validation", () => {
 });
 
 // ---------------------------------------------------------------------------
+// Token billing: /api/vectorize is now free (preview step).
+// Tokens are deducted later via POST /api/spend-token at download/copy time.
+// ---------------------------------------------------------------------------
 describe("Token billing guarantees", () => {
   beforeEach(() => {
-    // Clear call counts while keeping the mock implementation
     (mockDb.update as ReturnType<typeof vi.fn>).mockClear();
-    mockDeductResult.rows = [{ tokenBalance: 4 }]; // reset to success
+    mockDeductResult.rows = [{ tokenBalance: 4 }];
   });
 
-  it("does not charge for a missing-image request (400 → 0 db.update calls)", async () => {
+  it("returns 400 for a missing-image request — no db calls", async () => {
     const res = await request(app).post("/api/vectorize").field("palette", "color");
     expect(res.status).toBe(400);
     expect(mockDb.update).not.toHaveBeenCalled();
   });
 
-  it("tries deductToken but does not refund when balance is 0 (402 → 1 db.update call)", async () => {
-    mockDeductResult.rows = [];
-    const res = await request(app)
-      .post("/api/vectorize")
-      .field("palette", "blackwhite")
-      .field("detail", "low")
-      .attach("image", lightBuf, { filename: "light.png", contentType: "image/png" });
-    expect(res.status).toBe(402);
-    // deductToken tried once (update called), but failed → no refund call
-    expect(mockDb.update).toHaveBeenCalledTimes(1);
-  });
-
-  it("deducts exactly one token on successful vectorization (200 → 1 db.update call)", async () => {
+  it("vectorizes successfully without deducting any token (200 → 0 db.update calls)", async () => {
     const res = await request(app)
       .post("/api/vectorize")
       .field("palette", "blackwhite")
       .field("detail", "low")
       .attach("image", lightBuf, { filename: "light.png", contentType: "image/png" });
     expect(res.status).toBe(200);
-    expect(mockDb.update).toHaveBeenCalledTimes(1); // deduct only, no refund
+    expect(res.type).toMatch(/svg/);
+    // Vectorize is free — no deductToken call at all.
+    expect(mockDb.update).not.toHaveBeenCalled();
   });
 
-  it("refunds the token when vectorization throws (500 → 2 db.update calls)", async () => {
+  it("returns 500 (not 402) when vectorization throws — no token interaction", async () => {
     const readSpy = vi.spyOn(Jimp, "read").mockRejectedValueOnce(new Error("forced Jimp failure"));
     const res = await request(app)
       .post("/api/vectorize")
@@ -456,48 +448,39 @@ describe("Token billing guarantees", () => {
       .field("detail", "low")
       .attach("image", lightBuf, { filename: "light.png", contentType: "image/png" });
     expect(res.status).toBe(500);
-    // deductToken (1st call) + refundToken (2nd call)
-    expect(mockDb.update).toHaveBeenCalledTimes(2);
+    // No token was deducted, so no refund either.
+    expect(mockDb.update).not.toHaveBeenCalled();
     readSpy.mockRestore();
   });
 });
 
 // ---------------------------------------------------------------------------
 describe("Authentication and token gate", () => {
-  it("allows guest (no auth session) to vectorize for free — returns 200 SVG", async () => {
-    const { getAuth } = await import("@clerk/express");
-    (getAuth as ReturnType<typeof vi.fn>).mockReturnValueOnce({ userId: null });
-
-    // Clear any update calls made by earlier tests before we assert on it.
+  it("allows any caller (guest or signed-in) to vectorize — returns 200 SVG", async () => {
     mockDb.update.mockClear();
-
     const res = await request(app)
       .post("/api/vectorize")
       .field("palette", "blackwhite")
       .field("detail", "low")
       .attach("image", lightBuf, { filename: "light.png", contentType: "image/png" });
 
-    // Guests are allowed to vectorize for free; no token is deducted.
     expect(res.status).toBe(200);
     expect(res.type).toMatch(/svg/);
-    // deductToken must NOT be called for unauthenticated requests.
+    // Vectorize never touches the token balance.
     expect(mockDb.update).not.toHaveBeenCalled();
   });
 
-  it("returns 402 when the user has no tokens", async () => {
-    // Simulate deductToken returning empty array (balance was 0, WHERE token_balance > 0 matched nothing)
-    mockDeductResult.rows = [];
-
+  it("returns 200 even when the user has zero tokens (charge happens at download time)", async () => {
+    mockDeductResult.rows = []; // would fail a deductToken call, but none is made
     const res = await request(app)
       .post("/api/vectorize")
       .field("palette", "blackwhite")
       .field("detail", "low")
       .attach("image", lightBuf, { filename: "light.png", contentType: "image/png" });
 
-    expect(res.status).toBe(402);
-    expect(res.body).toMatchObject({ ok: false, requiresPurchase: true });
+    expect(res.status).toBe(200);
+    expect(res.type).toMatch(/svg/);
 
-    // Restore for subsequent tests
     mockDeductResult.rows = [{ tokenBalance: 4 }];
   });
 });

@@ -23,6 +23,7 @@
 import { Router, type Request, type Response } from "express";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { SSEServerTransport } from "@modelcontextprotocol/sdk/server/sse.js";
+import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
@@ -255,6 +256,36 @@ function createMcpServer(userId: string, req: Request): Server {
 // ---------------------------------------------------------------------------
 // Routes
 // ---------------------------------------------------------------------------
+
+/**
+ * POST /api/mcp
+ * Smithery-compatible Streamable HTTP transport (stateless).
+ * Each request spins up a fresh Server + Transport, handles the JSON-RPC
+ * call, and tears down.  No session state is needed because our tools
+ * (vectorize_image, check_balance) are fully stateless.
+ *
+ * Requires: Authorization: Bearer <api-key>
+ */
+router.post("/mcp", async (req: Request, res: Response): Promise<void> => {
+  const userId = (req as any).apiUserId as string | undefined;
+  if (!userId) {
+    res.status(401).json({
+      error:
+        "Unauthorized. Provide a valid API key: Authorization: Bearer <key>. " +
+        "Generate a key in the web app under Settings → API Keys.",
+    });
+    return;
+  }
+
+  const transport = new StreamableHTTPServerTransport({
+    sessionIdGenerator: undefined, // stateless — no session tracking
+  });
+  const server = createMcpServer(userId, req);
+  await server.connect(transport);
+  await transport.handleRequest(req, res, req.body);
+  // Clean up after the response is sent.
+  res.on("finish", () => { server.close().catch(() => {}); });
+});
 
 /**
  * GET /api/mcp/sse

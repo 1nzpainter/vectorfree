@@ -111,11 +111,11 @@ app.use(
     },
   }),
 );
-// MCP messages carry base64-encoded images — allow up to 50 MB for that
-// path specifically. This must come BEFORE the global express.json() so the
-// route-specific parser claims the stream first (body-parser skips re-parsing
-// once req._body is set).
-app.use("/api/mcp/messages", express.json({ limit: "50mb" }));
+// MCP endpoints carry base64-encoded images — allow up to 50 MB.
+// Must come BEFORE the global express.json() (body-parser skips re-parsing).
+// Covers both the legacy SSE path (/api/mcp/messages) and the Smithery-
+// compatible streamable HTTP path (/api/mcp).
+app.use("/api/mcp", express.json({ limit: "50mb" }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -139,5 +139,77 @@ app.use("/api/checkout", apiRateLimit);
 app.use("/api/help", apiRateLimit);
 app.use("/api/billing", apiRateLimit);
 app.use("/api", router);
+
+// ── Smithery / MCP discovery ────────────────────────────────────────────────
+// Served without auth so Smithery's scanner can read metadata even though
+// the actual MCP tools require a Bearer API key.
+app.get("/.well-known/mcp/server-card.json", (_req, res) => {
+  res.json({
+    serverInfo: { name: "SVG Vectorizer", version: "1.0.0" },
+    authentication: {
+      required: true,
+      schemes: ["bearer"],
+      description:
+        "Pass your API key as a Bearer token: Authorization: Bearer <key>. " +
+        "Generate a key in the web app under Settings → API Keys.",
+    },
+    tools: [
+      {
+        name: "vectorize_image",
+        description:
+          "Convert a raster image (PNG, JPEG, WebP, etc.) to a scalable SVG vector. " +
+          "Costs 1 token per call. Returns the raw SVG markup on success.",
+        inputSchema: {
+          type: "object",
+          properties: {
+            image: {
+              type: "string",
+              description: "Base64-encoded image data without the `data:` URI prefix.",
+            },
+            mimeType: {
+              type: "string",
+              enum: ["image/png", "image/jpeg", "image/webp", "image/gif", "image/bmp", "image/tiff"],
+              default: "image/png",
+            },
+            palette: {
+              type: "string",
+              enum: ["color", "grayscale", "blackwhite"],
+              default: "color",
+              description: "Color mode for the output SVG.",
+            },
+            detail: {
+              type: "string",
+              enum: ["low", "medium", "high", "ultra"],
+              default: "high",
+              description: "Tracing detail level.",
+            },
+            smoothingLevel: {
+              type: "number",
+              minimum: 0,
+              maximum: 100,
+              default: 50,
+              description: "Path smoothing: 0 = sharp detail, 100 = smooth curves.",
+            },
+            colorCount: {
+              type: "number",
+              minimum: 2,
+              maximum: 32,
+              default: 16,
+              description: "Number of colors in color/grayscale mode.",
+            },
+          },
+          required: ["image"],
+        },
+      },
+      {
+        name: "check_balance",
+        description: "Return the number of vectorization tokens remaining on your account.",
+        inputSchema: { type: "object", properties: {}, required: [] },
+      },
+    ],
+    resources: [],
+    prompts: [],
+  });
+});
 
 export default app;
