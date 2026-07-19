@@ -6,10 +6,10 @@
  * public API surface — they are for internal/developer use only.
  *
  * Available routes:
- *   POST  /admin/blog/generate          — trigger on-demand article generation
- *   GET   /admin/blog/drafts            — list all draft articles
- *   POST  /admin/blog/:slug/publish     — promote a draft to published
- *   DELETE /admin/blog/:slug            — delete a draft (cannot delete published)
+ *   POST  /admin/blog/generate            — trigger on-demand article generation (auto-publishes)
+ *   GET   /admin/blog/articles            — list all articles (optional ?status= filter)
+ *   PATCH /admin/blog/:slug/status        — update the status of any article
+ *   DELETE /admin/blog/:slug              — delete any article by slug
  */
 
 import { Router } from "express";
@@ -51,8 +51,7 @@ router.use("/admin/blog", requireAdminSecret);
  * Body (optional JSON):
  *   { "topic": "string" }  — force a specific topic instead of auto-selecting.
  *
- * The new article is inserted with status = "draft" so it can be reviewed
- * before being published.
+ * The new article is inserted with status = "published" and goes live immediately.
  */
 router.post("/admin/blog/generate", async (req, res) => {
   try {
@@ -65,16 +64,16 @@ router.post("/admin/blog/generate", async (req, res) => {
 
     const slug = await generateArticle(topic);
 
-    // Fetch the newly-created draft so the caller can review it immediately
-    const [draft] = await db
+    // Fetch the newly-published article so the caller can inspect it immediately
+    const [article] = await db
       .select()
       .from(articles)
       .where(eq(articles.slug, slug));
 
     res.status(201).json({
-      message: "Draft article generated. Review it and POST to /admin/blog/:slug/publish when ready.",
+      message: "Article generated and published.",
       slug,
-      article: draft ?? null,
+      article: article ?? null,
     });
   } catch (err) {
     req.log.error({ err }, "Admin: article generation failed");
@@ -82,29 +81,59 @@ router.post("/admin/blog/generate", async (req, res) => {
   }
 });
 
-// ── GET /admin/blog/drafts ────────────────────────────────────────────────────
+// ── GET /admin/blog/articles ──────────────────────────────────────────────────
 
-/** List all articles with status = "draft", newest first. */
-router.get("/admin/blog/drafts", async (req, res) => {
+/**
+ * List all articles, newest first.
+ *
+ * Query params:
+ *   status — optional filter, e.g. ?status=published or ?status=draft
+ */
+router.get("/admin/blog/articles", async (req, res) => {
   try {
-    const drafts = await db
-      .select()
-      .from(articles)
-      .where(eq(articles.status, "draft"))
-      .orderBy(desc(articles.publishDate));
-    res.json({ count: drafts.length, drafts });
+    const statusFilter =
+      typeof req.query.status === "string" && req.query.status.trim()
+        ? req.query.status.trim()
+        : undefined;
+
+    const rows = statusFilter
+      ? await db
+          .select()
+          .from(articles)
+          .where(eq(articles.status, statusFilter))
+          .orderBy(desc(articles.publishDate))
+      : await db
+          .select()
+          .from(articles)
+          .orderBy(desc(articles.publishDate));
+
+    res.json({ count: rows.length, articles: rows });
   } catch (err) {
-    req.log.error({ err }, "Admin: failed to fetch drafts");
-    res.status(500).json({ error: "Failed to fetch drafts" });
+    req.log.error({ err }, "Admin: failed to fetch articles");
+    res.status(500).json({ error: "Failed to fetch articles" });
   }
 });
 
-// ── POST /admin/blog/:slug/publish ────────────────────────────────────────────
+// ── PATCH /admin/blog/:slug/status ────────────────────────────────────────────
 
-/** Approve a draft article and set its status to "published". */
-router.post("/admin/blog/:slug/publish", async (req, res) => {
+/**
+ * Update the status of any article.
+ *
+ * Body (required JSON):
+ *   { "status": "published" | "draft" | "archived" }
+ */
+router.patch("/admin/blog/:slug/status", async (req, res) => {
   try {
     const { slug } = req.params;
+    const newStatus: string | undefined =
+      typeof req.body?.status === "string" && req.body.status.trim()
+        ? req.body.status.trim()
+        : undefined;
+
+    if (!newStatus) {
+      res.status(400).json({ error: 'Body must include a "status" string field' });
+      return;
+    }
 
     const [existing] = await db
       .select({ slug: articles.slug, status: articles.status })
@@ -115,27 +144,23 @@ router.post("/admin/blog/:slug/publish", async (req, res) => {
       res.status(404).json({ error: `No article with slug "${slug}"` });
       return;
     }
-    if (existing.status === "published") {
-      res.status(409).json({ error: "Article is already published" });
-      return;
-    }
 
     await db
       .update(articles)
-      .set({ status: "published" })
+      .set({ status: newStatus })
       .where(eq(articles.slug, slug));
 
-    req.log.info({ slug }, "Admin: draft published");
-    res.json({ message: "Article published", slug });
+    req.log.info({ slug, from: existing.status, to: newStatus }, "Admin: article status updated");
+    res.json({ message: "Article status updated", slug, status: newStatus });
   } catch (err) {
-    req.log.error({ err }, "Admin: failed to publish article");
-    res.status(500).json({ error: "Failed to publish article" });
+    req.log.error({ err }, "Admin: failed to update article status");
+    res.status(500).json({ error: "Failed to update article status" });
   }
 });
 
 // ── DELETE /admin/blog/:slug ──────────────────────────────────────────────────
 
-/** Delete a draft article.  Published articles cannot be deleted via this route. */
+/** Delete any article by slug. */
 router.delete("/admin/blog/:slug", async (req, res) => {
   try {
     const { slug } = req.params;
@@ -149,17 +174,11 @@ router.delete("/admin/blog/:slug", async (req, res) => {
       res.status(404).json({ error: `No article with slug "${slug}"` });
       return;
     }
-    if (existing.status === "published") {
-      res
-        .status(409)
-        .json({ error: "Cannot delete a published article via this route" });
-      return;
-    }
 
     await db.delete(articles).where(eq(articles.slug, slug));
 
-    req.log.info({ slug }, "Admin: draft deleted");
-    res.json({ message: "Draft deleted", slug });
+    req.log.info({ slug, status: existing.status }, "Admin: article deleted");
+    res.json({ message: "Article deleted", slug });
   } catch (err) {
     req.log.error({ err }, "Admin: failed to delete article");
     res.status(500).json({ error: "Failed to delete article" });
